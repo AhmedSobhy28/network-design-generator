@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildMatrix, evaluateAcl, groupLabel } from '../src/generators/connectivity';
+import {
+  IMPLICIT_DENY_REASON,
+  buildMatrix,
+  evaluateAcl,
+  groupLabel,
+  replyAllowed,
+  ruleReason,
+} from '../src/generators/connectivity';
 import type { ConnectivityRow } from '../src/generators/connectivity';
-import type { AclRule, NetworkDesign, Subnet } from '../src/types/network';
+import type { AclRule, Device, NetworkDesign, Subnet } from '../src/types/network';
 
 function toInt(ip: string): number {
   return ip.split('.').reduce((acc, o) => acc * 256 + Number(o), 0);
@@ -23,13 +30,13 @@ function mk(vlanId: number, name: string, network: string, prefix: number): Subn
     wildcard: toIp(size - 1),
     gateway: toIp(net + 1),
     firstHost: toIp(net + 1),
+
     lastHost: toIp(net + size - 2),
     broadcast: toIp(net + size - 1),
     usableHosts: size - 2,
     kind: 'vlan',
   };
 }
-
 
 const rule = (action: 'permit' | 'deny', srcVlan: number | 'any', dstVlan: number | 'any', note = ''): AclRule => ({
   action,
@@ -57,13 +64,17 @@ const BASE_ACLS: AclRule[] = [
   rule('permit', 200, 'any', 'Guests reach only the internet'),
 ];
 
-function makeDesign(acls: AclRule[] = BASE_ACLS, mode: 'roas' | 'l3core' = 'roas'): NetworkDesign {
+
+function makeDesign(
+  acls: AclRule[] = BASE_ACLS,
+  mode: 'roas' | 'l3core' = 'roas',
+  devices: Device[] = [],
+): NetworkDesign {
   return {
     requirements: {
       purpose: 'office',
       departments: [],
       servers: 1,
-
       guestWifi: true,
       redundancy: false,
       baseBlock: '10.0.0.0/16',
@@ -85,7 +96,8 @@ function makeDesign(acls: AclRule[] = BASE_ACLS, mode: 'roas' | 'l3core' = 'roas
       mk(99, 'MGMT', '10.0.0.104', 29),
       mk(200, 'GUEST', '10.0.0.112', 28),
     ],
-    devices: [],
+
+    devices,
     links: [],
     acls,
     hardware: [],
@@ -96,7 +108,6 @@ function makeDesign(acls: AclRule[] = BASE_ACLS, mode: 'roas' | 'l3core' = 'roas
 const IT = groupLabel(10, 'IT');
 const SALES = groupLabel(20, 'Sales');
 const HR = groupLabel(30, 'HR');
-
 const MGMT = groupLabel(99, 'MGMT');
 const SERVERS = groupLabel(100, 'SERVERS');
 const GUEST = groupLabel(200, 'GUEST');
@@ -118,6 +129,7 @@ describe('evaluateAcl', () => {
     expect(b.ruleIndex).toBe(0);
   });
 
+
   it('applies the implicit deny when nothing matches', () => {
     const d = evaluateAcl([rule('permit', 10, 20)], 20, 10);
     expect(d.allowed).toBe(false);
@@ -129,7 +141,36 @@ describe('evaluateAcl', () => {
     expect(evaluateAcl([rule('permit', 'any', 'any')], 5, 'internet').allowed).toBe(true);
     expect(evaluateAcl([rule('permit', 20, 100)], 20, 'internet').allowed).toBe(false);
     expect(evaluateAcl([rule('deny', 'any', 99), rule('permit', 20, 'any')], 20, 99).allowed).toBe(false);
+  });
+});
 
+describe('replyAllowed (stateless return traffic)', () => {
+  it('allows replies only when the design is silent and the other side may start sessions', () => {
+    expect(replyAllowed(BASE_ACLS, 99, 10)).toBe(true);
+  });
+
+  it('never overrides an explicit deny or an explicit permit', () => {
+    expect(replyAllowed(BASE_ACLS, 200, 10)).toBe(false);
+    expect(replyAllowed(BASE_ACLS, 20, 99)).toBe(false);
+    expect(replyAllowed(BASE_ACLS, 10, 20)).toBe(false);
+  });
+
+  it('is false when the other side may not start sessions either', () => {
+    expect(replyAllowed(BASE_ACLS, 99, 200)).toBe(false);
+    expect(replyAllowed([], 20, 30)).toBe(false);
+  });
+});
+
+describe('ruleReason', () => {
+
+  it('numbers the rule from 1 and ends with exactly one period', () => {
+    expect(ruleReason(rule('deny', 20, 30, 'Sales cannot reach HR'), 6)).toBe(
+      'Denied by ACL rule #7 (deny VLAN 20 to VLAN 30): Sales cannot reach HR.',
+    );
+    expect(ruleReason(rule('permit', 'any', 'any', 'All good.'), 0)).toBe(
+      'Permitted by ACL rule #1 (permit any VLAN to any destination): All good.',
+    );
+    expect(ruleReason(rule('permit', 10, 20), 2)).toBe('Permitted by ACL rule #3 (permit VLAN 10 to VLAN 20).');
   });
 });
 
@@ -152,8 +193,8 @@ describe('buildMatrix', () => {
       expect(r.allowed).toBe(true);
       expect(r.reason).toMatch(/same vlan/i);
     }
-    expect(row(rows, SALES, SALES).pingCommand).toContain('10.0.0.34> ping 10.0.0.35');
   });
+
 
   it('lets IT reach every VLAN and the internet', () => {
     for (const g of [SALES, HR, SERVERS, GUEST, NET]) {
@@ -161,7 +202,6 @@ describe('buildMatrix', () => {
     }
     expect(row(rows, IT, MGMT).allowed).toBe(true);
   });
-
 
   it('isolates departments from each other but lets them reach servers and the internet', () => {
     expect(row(rows, SALES, HR).allowed).toBe(false);
@@ -188,19 +228,45 @@ describe('buildMatrix', () => {
     expect(row(rows, SERVERS, SALES).allowed).toBe(true);
     const r = row(rows, SERVERS, GUEST);
     expect(r.allowed).toBe(false);
+
     expect(r.reason).toMatch(/implicit deny/i);
+  });
+
+  it('keeps new-flow decisions strict but says when replies are still allowed back', () => {
+    const r = row(rows, MGMT, IT);
+    expect(r.allowed).toBe(false);
+    expect(r.reason.startsWith(IMPLICIT_DENY_REASON)).toBe(true);
+    expect(r.reason).toContain(`sessions started by ${IT}`);
+    expect(row(rows, MGMT, GUEST).reason).toBe(IMPLICIT_DENY_REASON);
   });
 
   it('blocks all unsolicited inbound traffic from the internet', () => {
     for (const g of [IT, SALES, HR, MGMT, SERVERS, GUEST]) {
       expect(row(rows, NET, g).allowed).toBe(false);
     }
-
   });
 
-  it('builds the ping from first-host+1 of each subnet', () => {
-    expect(row(rows, SALES, SERVERS).pingCommand).toBe('PC 10.0.0.34> ping 10.0.0.98');
-    expect(row(rows, GUEST, NET).pingCommand).toBe('PC 10.0.0.114> ping 8.8.8.8');
+  it('never produces a double period in a reason', () => {
+    const noisy = buildMatrix(makeDesign([rule('permit', 20, 'any', 'Allowed out.')]));
+    for (const r of [...rows, ...noisy]) expect(r.reason).not.toContain('..');
+  });
+
+  it('pings from the first address a DHCP client really leases to the real destination host', () => {
+    // DHCP pools start after the excluded range; static VLANs start at gateway + 1.
+    expect(row(rows, SALES, SALES).pingCommand).toBe('PC 10.0.0.41> ping 10.0.0.42');
+    expect(row(rows, SALES, SERVERS).pingCommand).toBe('PC 10.0.0.41> ping 10.0.0.98');
+    expect(row(rows, GUEST, NET).pingCommand).toBe('PC 10.0.0.117> ping 8.8.8.8');
+    expect(row(rows, SERVERS, SALES).pingCommand).toBe('SRV 10.0.0.98> ping 10.0.0.41');
+    expect(row(rows, MGMT, IT).pingCommand).toBe('SW 10.0.0.106> ping 10.0.0.9');
+    expect(row(rows, NET, SALES).pingCommand).toBe('Internet host> ping 10.0.0.41');
+  });
+
+
+  it('uses the real server address from the design as the ping destination', () => {
+    const srv: Device = { id: 'SRV1', name: 'SRV1', kind: 'server', model: 'Server-PT', vlanId: 100, ip: '10.0.0.99' };
+    const m = buildMatrix(makeDesign(BASE_ACLS, 'roas', [srv]));
+    expect(row(m, SALES, SERVERS).pingCommand).toBe('PC 10.0.0.41> ping 10.0.0.99');
+    expect(row(m, SERVERS, SALES).pingCommand).toBe('SRV 10.0.0.99> ping 10.0.0.41');
   });
 
   it('respects ACL order: permit before deny wins, deny before permit denies', () => {
@@ -230,5 +296,13 @@ describe('buildMatrix', () => {
     const l3 = buildMatrix(makeDesign(BASE_ACLS, 'l3core'));
 
     expect(row(l3, IT, SALES).reason).toContain('CORE SVIs');
+  });
+
+  it('mentions the firewall on internet flows when one is in the path', () => {
+    const fw: Device = { id: 'FW1', name: 'FW1', kind: 'firewall', model: 'ASA 5506-X' };
+    const m = buildMatrix(makeDesign(BASE_ACLS, 'l3core', [fw]));
+    expect(row(m, SALES, NET).reason).toContain('inspected by FW1');
+    expect(row(m, SALES, NET).reason).toContain('CORE SVIs');
+    expect(row(m, SALES, SERVERS).reason).not.toContain('FW1');
   });
 });
