@@ -291,8 +291,8 @@ describe('VLSM allocation', () => {
         2,
       );
 
-      expect(result[0].network).toBe('10.0.255.255');
-      expect(result[1].network).toBe('10.0.255.254');
+      expect(result[0].network).toBe('10.0.255.254');
+      expect(result[1].network).toBe('10.0.255.253');
     });
 
     it('keeps loopbacks inside smaller base networks', () => {
@@ -303,8 +303,8 @@ describe('VLSM allocation', () => {
         2,
       );
 
-      expect(result[0].network).toBe('192.168.1.255');
-      expect(result[1].network).toBe('192.168.1.254');
+      expect(result[0].network).toBe('192.168.1.254');
+      expect(result[1].network).toBe('192.168.1.253');
     });
 
     it('does not overlap loopbacks with ordinary subnets', () => {
@@ -545,8 +545,8 @@ describe('VLSM allocation', () => {
       );
 
       expect(result[0].network).toBe('255.255.255.0');
-      expect(result[1].network).toBe('255.255.255.255');
-      expect(result[2].network).toBe('255.255.255.254');
+      expect(result[1].network).toBe('255.255.255.254');
+      expect(result[2].network).toBe('255.255.255.253');
 
       expect(result.every((subnet) => {
         const address = ipToInt(subnet.network);
