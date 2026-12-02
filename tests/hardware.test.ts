@@ -147,7 +147,7 @@ describe('recommendHardware', () => {
     const list = recommendHardware(req(), build(40, 3, { printers: 6 }), 'l3core');
     const access = role(list, 'access-switch');
     expect(access?.why).toContain('46 wired');
-    expect(access?.why).toContain('56 ports');
+    expect(access?.why).toContain('46 host ports');
     expect(access?.why).toContain('at least 3');
     expect(role(list, 'router')?.why).toContain('47 end devices');
   });
