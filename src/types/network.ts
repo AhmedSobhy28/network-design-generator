@@ -1,4 +1,5 @@
 export type Purpose = 'office' | 'school' | 'cafe' | 'clinic';
+export type TopologyMode = 'roas' | 'l3core';
 export type DeviceKind = 'router' | 'switch' | 'l3switch' | 'firewall' | 'server' | 'pc' | 'printer';
 
 export interface DepartmentInput {
@@ -51,6 +52,8 @@ export interface Device {
   /** Number of end devices a grouped node stands for (e.g. 14 PCs) */
   count?: number;
   ip?: string;
+  /** Switches: VLAN ids carried. End-device groups: the access VLAN */
+  vlans?: number[];
 }
 
 export interface Link {
@@ -94,6 +97,8 @@ export interface ValidationMessage {
 
 export interface NetworkDesign {
   requirements: Requirements;
+  /** roas = router-on-a-stick (small), l3core = L3 core switch with SVIs (larger) */
+  mode: TopologyMode;
   vlans: Vlan[];
   subnets: Subnet[];
   devices: Device[];
