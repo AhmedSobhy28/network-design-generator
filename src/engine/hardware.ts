@@ -30,8 +30,10 @@ import type {
   TopologyMode,
 } from '../types/network';
 
+// Matches the topology contract: 22 host ports per 24-port access switch
+// (Fa0/1-22), one uplink, one spare port.
 const ACCESS_PORTS = 24;
-const ACCESS_UPLINKS = 1;
+const ACCESS_UPLINKS = 2;
 const SPARE_FACTOR = 1.2;
 
 function countOf(device: Device): number {
@@ -74,7 +76,7 @@ function routerRecommendation(
       ? 'one trunk with a sub-interface per VLAN (router-on-a-stick)'
       : 'one routed /30 link to the L3 core switch';
   const redundancy = req.redundancy
-    ? ' Redundancy is on, so the topology has more than one router.'
+    ? ' Redundancy was requested, which forces a layer 3 core. The generated design still has ONE edge router (R1); a second router for failover is not generated.'
     : '';
   return {
     role: 'router',
@@ -111,7 +113,7 @@ function firewallRecommendation(
     quantity,
     why:
       `${endpoints} end devices and ${reason}. The ${model} class is sized for this ` +
-      `user count (throughput unverified). The ASA 5506-X is end-of-life, so it is not recommended. ` +
+      `user count (throughput unverified). The ASA 5506-X is end-of-life, so it is not recommended for a real purchase; it is used only because it is the firewall model available in Packet Tracer. ` +
       `Packet Tracer equivalent: ASA 5506-X.`,
   };
 }
@@ -167,12 +169,12 @@ function accessRecommendation(
     return null;
   }
   const poe = needsPoe(req);
-  const portsWithSpare = Math.ceil(wiredHosts * SPARE_FACTOR);
+  const portsWithSpare = wiredHosts; // the 22-port cap already leaves 1 spare port per switch
   const perSwitch = ACCESS_PORTS - ACCESS_UPLINKS;
   const minimum = Math.ceil(portsWithSpare / perSwitch);
   const poeText = poe
-    ? 'PoE+ is included because access points or phones will be powered from the switch (clinic, cafe or guest Wi-Fi).'
-    : 'PoE is not needed, because there are no access points or phones to power.';
+    ? 'PoE+ is recommended as an ASSUMPTION: the purpose (clinic, cafe) or guest Wi-Fi suggests access points or phones, but the input does not say how many.'
+    : 'PoE is not needed on the information given (no access points or phones were requested).';
   const fit =
     quantity >= minimum
       ? `The topology uses ${quantity}, which covers that.`
@@ -182,8 +184,8 @@ function accessRecommendation(
     model: poe ? 'Cisco Catalyst 1000-24P-4G-L' : 'Cisco Catalyst 1000-24T-4G-L',
     quantity,
     why:
-      `${wiredHosts} wired PCs and printers become ${portsWithSpare} ports with 20% spare. ` +
-      `Each 24-port switch gives ${perSwitch} host ports after 1 uplink, so at least ${minimum} are needed. ` +
+      `${wiredHosts} wired PCs and printers need ${portsWithSpare} host ports. ` +
+      `Each 24-port switch gives ${perSwitch} host ports after 1 uplink and 1 spare port, so at least ${minimum} are needed. ` +
       `${fit} ${poeText} Packet Tracer equivalent: Catalyst 2960-24TT.`,
   };
 }
