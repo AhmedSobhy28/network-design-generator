@@ -13,7 +13,35 @@ export interface TopologyResult {
   links: Link[];
 }
 
-const USABLE_PORTS_PER_ACCESS_SWITCH = 19; // 24 ports minus ~20% spare capacity
+// 24-port access switches reserve Fa0/23-24 as spare capacity (~8% spare), capping at 22 host ports (Fa0/1..Fa0/22).
+// Note: Generic port labels (Gi0/0, Gi0/1, Gi1/0/n, Fa0/n) must be mapped to the physical interfaces of the chosen Packet Tracer model.
+const MAX_HOST_PORTS_PER_ACCESS_SWITCH = 22;
+
+function addIpOffset(ip: string, offset: number): string {
+  const parts = ip.split('.').map(Number);
+  const baseInt =
+    (((parts[0] ?? 0) << 24) >>> 0) +
+    ((parts[1] ?? 0) << 16) +
+    ((parts[2] ?? 0) << 8) +
+    (parts[3] ?? 0);
+  const nextInt = (baseInt + offset) >>> 0;
+  return [
+    (nextInt >>> 24) & 0xff,
+    (nextInt >>> 16) & 0xff,
+    (nextInt >>> 8) & 0xff,
+    nextInt & 0xff,
+  ].join('.');
+}
+
+function ipToUint32(ip: string): number {
+  const parts = ip.split('.').map(Number);
+  return (
+    (((parts[0] ?? 0) << 24) >>> 0) +
+    ((parts[1] ?? 0) << 16) +
+    ((parts[2] ?? 0) << 8) +
+    (parts[3] ?? 0)
+  ) >>> 0;
+}
 
 export function buildTopology(
   req: Requirements,
@@ -25,8 +53,9 @@ export function buildTopology(
   const totalServers = Math.max(0, req.servers);
   const totalEndDevices = totalDeptPcs + totalDeptPrinters + totalServers;
 
+  const hasFirewall = req.purpose === 'clinic' || req.purpose === 'school';
   const mode: TopologyMode =
-    totalEndDevices <= 60 && !req.redundancy ? 'roas' : 'l3core';
+    !hasFirewall && totalEndDevices <= 60 && !req.redundancy ? 'roas' : 'l3core';
 
   const devices: Device[] = [];
   const links: Link[] = [];
@@ -38,88 +67,115 @@ export function buildTopology(
 
   const r1Loopback = loopbackSubnets[0]?.firstHost;
   const coreLoopback = loopbackSubnets[1]?.firstHost;
+  const mgmtSubnet = vlanSubnets.find((s) => s.vlanId === 99);
+
+  // Gateway is firstHost on VLAN 99; reserve offset +1 for FW1 (if present), then +2, +3... for switches
+  let nextMgmtHostOffset = 1;
+  const allocateMgmtIp = (): string | undefined => {
+    if (!mgmtSubnet) {
+      return undefined;
+    }
+    const candidate = addIpOffset(mgmtSubnet.firstHost, nextMgmtHostOffset);
+    if (ipToUint32(candidate) > ipToUint32(mgmtSubnet.lastHost)) {
+      return undefined;
+    }
+    nextMgmtHostOffset += 1;
+    return candidate;
+  };
 
   const r1: Device = {
     id: 'R1',
     name: 'R1',
     kind: 'router',
-    model: 'Router',
-    ip: r1Loopback ?? p2pSubnets[0]?.firstHost,
+    model: 'Cisco ISR 4331',
+    ip: r1Loopback,
     vlans: mode === 'roas' ? [...allVlanIds] : undefined,
   };
   devices.push(r1);
 
-  const hasFirewall = req.purpose === 'clinic' || req.purpose === 'school';
   if (hasFirewall) {
+    const fwIp = allocateMgmtIp() ?? p2pSubnets[0]?.lastHost;
     const fw1: Device = {
       id: 'FW1',
       name: 'FW1',
       kind: 'firewall',
-      model: 'Firewall',
+      model: 'ASA 5506-X',
+      ip: fwIp,
     };
     devices.push(fw1);
 
-    const fwP2p = p2pSubnets[1] ?? p2pSubnets[0];
+    const p2pR1Fw = p2pSubnets[0];
+    const p2pFwCore = p2pSubnets[1];
+
+    // Inline firewall path: R1 Gi0/0 remains WAN only; R1 Gi0/1 <-> FW1 Gi0/0, FW1 Gi0/1 <-> CORE Gi1/0/1
     links.push({
       id: 'R1-FW1',
-      from: { device: 'R1', port: 'Gi0/0' },
-      to: { device: 'FW1', port: 'Gi0/1' },
+      from: { device: 'R1', port: 'Gi0/1' },
+      to: { device: 'FW1', port: 'Gi0/0' },
       kind: 'routed',
-      subnet: fwP2p ? `${fwP2p.network}/${fwP2p.prefix}` : undefined,
+      subnet: p2pR1Fw ? `${p2pR1Fw.network}/${p2pR1Fw.prefix}` : undefined,
+    });
+
+    const core: Device = {
+      id: 'CORE',
+      name: 'CORE',
+      kind: 'l3switch',
+      model: 'Catalyst 3650-24PS',
+      ip: coreLoopback,
+      vlans: [...allVlanIds],
+    };
+    devices.push(core);
+
+    links.push({
+      id: 'FW1-CORE',
+      from: { device: 'FW1', port: 'Gi0/1' },
+      to: { device: 'CORE', port: 'Gi1/0/1' },
+      kind: 'routed',
+      subnet: p2pFwCore ? `${p2pFwCore.network}/${p2pFwCore.prefix}` : undefined,
+    });
+  } else {
+    const coreMgmtIp = mode === 'roas' ? allocateMgmtIp() : undefined;
+    const core: Device = {
+      id: 'CORE',
+      name: 'CORE',
+      kind: mode === 'l3core' ? 'l3switch' : 'switch',
+      model: mode === 'l3core' ? 'Catalyst 3650-24PS' : 'Catalyst 2960-24TT',
+      ip: mode === 'l3core' ? coreLoopback : coreMgmtIp,
+      vlans: [...allVlanIds],
+    };
+    devices.push(core);
+
+    const p2pR1Core = p2pSubnets[0];
+    links.push({
+      id: 'R1-CORE',
+      from: { device: 'R1', port: 'Gi0/1' },
+      to: { device: 'CORE', port: 'Gi1/0/1' },
+      kind: mode === 'roas' ? 'trunk' : 'routed',
+      subnet:
+        mode === 'l3core' && p2pR1Core
+          ? `${p2pR1Core.network}/${p2pR1Core.prefix}`
+          : undefined,
     });
   }
-
-  const core: Device = {
-    id: 'CORE',
-    name: 'CORE',
-    kind: mode === 'l3core' ? 'l3switch' : 'switch',
-    model: mode === 'l3core' ? 'L3 Switch 24p' : 'Switch 24p',
-    ip: mode === 'l3core' ? (coreLoopback ?? vlanSubnets[0]?.gateway ?? undefined) : undefined,
-    vlans: [...allVlanIds],
-  };
-  devices.push(core);
-
-  const coreR1P2p = p2pSubnets[0];
-  links.push({
-    id: 'R1-CORE',
-    from: { device: 'R1', port: 'Gi0/1' },
-    to: { device: 'CORE', port: 'Gi1/0/1' },
-    kind: mode === 'roas' ? 'trunk' : 'routed',
-    subnet:
-      mode === 'l3core' && coreR1P2p
-        ? `${coreR1P2p.network}/${coreR1P2p.prefix}`
-        : undefined,
-  });
 
   let nextCorePortIndex = 2;
 
   const serverSubnet = vlanSubnets.find((s) => s.vlanId === 100);
-  const serverBaseIpParts = serverSubnet ? serverSubnet.firstHost.split('.').map(Number) : null;
-
-  for (let i = 0; i < totalServers; i++) {
+  for (let i = 0; i < totalServers; i += 1) {
     const srvId = `SRV${i + 1}`;
     let srvIp: string | undefined;
-    if (serverBaseIpParts && serverSubnet) {
-      const offset = i + 1;
-      const baseInt =
-        ((serverBaseIpParts[0] << 24) >>> 0) +
-        (serverBaseIpParts[1] << 16) +
-        (serverBaseIpParts[2] << 8) +
-        serverBaseIpParts[3];
-      const hostInt = (baseInt + offset) >>> 0;
-      srvIp = [
-        (hostInt >>> 24) & 0xff,
-        (hostInt >>> 16) & 0xff,
-        (hostInt >>> 8) & 0xff,
-        hostInt & 0xff,
-      ].join('.');
+    if (serverSubnet) {
+      const candidate = addIpOffset(serverSubnet.firstHost, i + 1);
+      if (ipToUint32(candidate) <= ipToUint32(serverSubnet.lastHost)) {
+        srvIp = candidate;
+      }
     }
 
     devices.push({
       id: srvId,
       name: srvId,
       kind: 'server',
-      model: 'Server',
+      model: 'Server-PT',
       vlanId: 100,
       ip: srvIp,
       vlans: [100],
@@ -127,10 +183,11 @@ export function buildTopology(
 
     links.push({
       id: `CORE-${srvId}`,
-      from: { device: 'CORE', port: `Gi1/0/${nextCorePortIndex++}` },
-      to: { device: srvId, port: 'Eth0' },
+      from: { device: 'CORE', port: `Gi1/0/${nextCorePortIndex}` },
+      to: { device: srvId, port: 'Fa0/1' },
       kind: 'access',
     });
+    nextCorePortIndex += 1;
   }
 
   interface AccessGroup {
@@ -140,7 +197,6 @@ export function buildTopology(
     model: string;
     vlanId: number;
     count: number;
-    portsNeeded: number;
   }
 
   const groups: AccessGroup[] = [];
@@ -153,10 +209,9 @@ export function buildTopology(
         id: `PCS-${vlanId}`,
         name: `${dept.name} PCs`,
         kind: 'pc',
-        model: 'PC',
+        model: 'PC-PT',
         vlanId,
         count: pcs,
-        portsNeeded: pcs,
       });
     }
   });
@@ -166,17 +221,16 @@ export function buildTopology(
       id: 'PRN-110',
       name: 'Printers',
       kind: 'printer',
-      model: 'Printer',
+      model: 'Printer-PT',
       vlanId: 110,
       count: totalDeptPrinters,
-      portsNeeded: totalDeptPrinters,
     });
   }
 
-  const totalAccessPortsNeeded = groups.reduce((sum, g) => sum + g.portsNeeded, 0);
+  const totalAccessPortsNeeded = groups.reduce((sum, g) => sum + g.count, 0);
   const accessSwitchCount =
     totalAccessPortsNeeded > 0
-      ? Math.ceil(totalAccessPortsNeeded / USABLE_PORTS_PER_ACCESS_SWITCH)
+      ? Math.ceil(totalAccessPortsNeeded / MAX_HOST_PORTS_PER_ACCESS_SWITCH)
       : 0;
 
   interface AccessSwitchTracker {
@@ -187,13 +241,14 @@ export function buildTopology(
   }
 
   const accessSwitches: AccessSwitchTracker[] = [];
-  for (let i = 0; i < accessSwitchCount; i++) {
+  for (let i = 0; i < accessSwitchCount; i += 1) {
     const swId = `SW${i + 1}`;
     const swDevice: Device = {
       id: swId,
       name: swId,
       kind: 'switch',
-      model: 'Switch 24p',
+      model: 'Catalyst 2960-24TT',
+      ip: allocateMgmtIp(),
       vlans: [],
     };
     devices.push(swDevice);
@@ -206,10 +261,11 @@ export function buildTopology(
 
     links.push({
       id: `CORE-${swId}`,
-      from: { device: 'CORE', port: `Gi1/0/${nextCorePortIndex++}` },
+      from: { device: 'CORE', port: `Gi1/0/${nextCorePortIndex}` },
       to: { device: swId, port: 'Gi0/1' },
       kind: 'trunk',
     });
+    nextCorePortIndex += 1;
   }
 
   let swCursor = 0;
@@ -217,24 +273,19 @@ export function buildTopology(
   for (const group of groups) {
     let remaining = group.count;
     let part = 1;
-    const firstSwAvailable =
-      swCursor < accessSwitches.length
-        ? USABLE_PORTS_PER_ACCESS_SWITCH - (accessSwitches[swCursor].nextFaPort - 1)
-        : remaining;
-    const needsSplit = remaining > firstSwAvailable;
 
     while (remaining > 0 && swCursor < accessSwitches.length) {
       const currentSw = accessSwitches[swCursor];
-      const availableOnSw = USABLE_PORTS_PER_ACCESS_SWITCH - (currentSw.nextFaPort - 1);
+      const availableOnSw = MAX_HOST_PORTS_PER_ACCESS_SWITCH - (currentSw.nextFaPort - 1);
 
       if (availableOnSw <= 0) {
-        swCursor++;
+        swCursor += 1;
         continue;
       }
 
       const allocated = Math.min(remaining, availableOnSw);
-      const nodeId = needsSplit ? `${group.id}-${part}` : group.id;
-      const nodeName = needsSplit ? `${group.name} (${part})` : group.name;
+      const nodeId = part === 1 ? group.id : `${group.id}-${part}`;
+      const nodeName = part === 1 ? group.name : `${group.name} (${part})`;
 
       devices.push({
         id: nodeId,
@@ -254,17 +305,17 @@ export function buildTopology(
       links.push({
         id: `${currentSw.id}-${nodeId}`,
         from: { device: currentSw.id, port: portLabel },
-        to: { device: nodeId, port: 'Eth0' },
+        to: { device: nodeId, port: 'Fa0/1' },
         kind: 'access',
       });
 
       currentSw.nextFaPort += allocated;
       currentSw.carriedVlans.add(group.vlanId);
       remaining -= allocated;
-      part++;
+      part += 1;
 
-      if (currentSw.nextFaPort > USABLE_PORTS_PER_ACCESS_SWITCH) {
-        swCursor++;
+      if (currentSw.nextFaPort > MAX_HOST_PORTS_PER_ACCESS_SWITCH) {
+        swCursor += 1;
       }
     }
   }
