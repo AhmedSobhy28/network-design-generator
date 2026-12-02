@@ -8,7 +8,8 @@ import type { Requirements, Vlan } from '../types/network';
  * - One additional address for the default gateway.
  */
 function calculateRequiredHosts(devices: number): number {
-  return Math.ceil(devices * 1.3) + 1;
+  // Integer math: ceil(devices * 13 / 10) avoids floating point drift.
+  return Math.floor((devices * 13 + 9) / 10) + 1;
 }
 
 /**
@@ -26,6 +27,22 @@ function calculateRequiredHosts(devices: number): number {
  */
 function estimateAccessSwitches(totalEndDevices: number): number {
   return Math.ceil(totalEndDevices / 22);
+}
+
+const RESERVED_IDS = new Set([99, 100, 110, 200, 1002, 1003, 1004, 1005]);
+
+/**
+ * Department VLAN ids step by 10 in input order and skip the fixed ids
+ * (99 MGMT, 100 SERVERS, 110 PRINTERS, 200 GUEST) and the reserved range.
+ */
+function departmentVlanId(index: number): number {
+  let id = 0;
+  for (let n = 0; n <= index; n++) {
+    do {
+      id += 10;
+    } while (RESERVED_IDS.has(id));
+  }
+  return id;
 }
 
 /**
@@ -53,7 +70,7 @@ function validateDeviceCount(
  * - SERVERS: 100, when servers exist.
  * - PRINTERS: 110, when printers exist.
  * - MGMT: 99, always present.
- * - GUEST: 200, when guest Wi-Fi is enabled.
+ * - GUEST: 200, when guest Wi-Fi is enabled (sized for an ASSUMED 30 concurrent guest devices).
  *
  * Printers are deliberately excluded from department device counts.
  */
@@ -84,7 +101,7 @@ export function sizeVlans(req: Requirements): Vlan[] {
       `department ${department.name} printers`,
     );
 
-    const id = (index + 1) * 10;
+    const id = departmentVlanId(index);
 
     if (id > 4094 || id === 1002 || id === 1003 ||
       id === 1004 || id === 1005) {
@@ -140,7 +157,9 @@ export function sizeVlans(req: Requirements): Vlan[] {
   const networkDeviceCount =
     1 + // Edge router
     1 + // Core switch
-    estimateAccessSwitches(totalEndDevices);
+    (req.purpose === 'clinic' || req.purpose === 'school' ? 1 : 0) + // Firewall
+    estimateAccessSwitches(totalEndDevices) +
+    2; // Spare addresses for a second router or extra switches
 
   vlans.push({
     id: 99,
