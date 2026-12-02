@@ -196,12 +196,21 @@ export function allocate(
 
   // Reserve loopbacks before allocating VLANs and point-to-point links.
   // This prevents ordinary subnets from overlapping loopback addresses.
-  const loopbackStart = baseEnd - loopbacks;
+  // The last address of the base block (its broadcast address) is skipped.
+  const loopbackStart = baseEnd - loopbacks - 1;
 
   if (loopbackStart < baseStart) {
     throw new Error(
       `Insufficient address space in ${base} for ${loopbacks} loopbacks.`,
     );
+  }
+
+  const seenIds = new Set<number>();
+  for (const vlan of vlans) {
+    if (vlan && seenIds.has(vlan.id)) {
+      throw new Error(`Duplicate VLAN ID ${vlan.id} in the VLAN list.`);
+    }
+    if (vlan) seenIds.add(vlan.id);
   }
 
   const requests: AllocationRequest[] = vlans.map((vlan) => {
@@ -256,7 +265,7 @@ export function allocate(
       )
     ) {
       throw new Error(
-        `Address space exhausted while allocating VLAN ${request.vlan.id} (${request.vlan.name}) in ${base}.`,
+        `Address space exhausted while allocating VLAN ${request.vlan.id} (${request.vlan.name}) in ${base}: it needs a /${request.prefix} (${request.blockSize} addresses) but only ${Math.max(0, loopbackStart - allocation.nextAddress)} addresses remain.`,
       );
     }
 
@@ -320,7 +329,7 @@ export function allocate(
   const loopbackNames = ['LO-R1', 'LO-CORE'];
 
   for (let index = 0; index < loopbacks; index++) {
-    const address = baseEnd - index - 1;
+    const address = baseEnd - index - 2;
 
     if (address < loopbackStart || address < baseStart) {
       throw new Error(
