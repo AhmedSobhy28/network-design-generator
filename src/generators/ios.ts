@@ -1,9 +1,8 @@
 import type { ConfigLine, Device, DeviceConfig, Link, NetworkDesign, Subnet } from '../types/network';
 import { intToIp, ipToInt } from '../utils/ipv4';
+import { MGMT_VLAN, SERVERS_VLAN, excludedCount, isDhcpVlan, replyAllowed, ruleReason } from './connectivity';
 
 const DOMAIN = 'lab.local';
-const MGMT_VLAN = 99;
-const SERVERS_VLAN = 100;
 const NATIVE_VLAN = 999;
 const OSPF_PROCESS = 1;
 const WAN_PORT = 'Gi0/0';
@@ -11,6 +10,12 @@ const WAN_IP = '203.0.113.2';
 const WAN_MASK = '255.255.255.252';
 const WAN_GATEWAY = '203.0.113.1';
 const DNS_SERVER = '8.8.8.8';
+
+/** Models that support both ISL and 802.1Q: they need an explicit encapsulation before "mode trunk". */
+const ENCAP_MODELS = /(3550|3560|3750|4500|6500)/;
+
+const STATIC_WHY =
+  'Static routing is used in firewall designs: R1 - FW1 - CORE is a single chain with no alternative path, and static routes stay predictable across a firewall. Specific prefixes (no summary) avoid routing loops for unused address space. OSPF is used only when there is no firewall.';
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                      */
@@ -25,12 +30,12 @@ const isCore = (d: Device): boolean => d.id === 'CORE' || d.kind === 'l3switch';
 
 function cleanName(name: string): string {
   const s = name.trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+
   return (s || 'VLAN').slice(0, 32);
 }
 
 function longPort(port: string): string {
   const m = /^([A-Za-z]+)\s*(\d.*)$/.exec(port.trim());
-
   if (!m) return port;
   const [, kind = '', rest = ''] = m;
   const map: Record<string, string> = {
@@ -43,6 +48,38 @@ function longPort(port: string): string {
   };
   const full = map[kind.toLowerCase()];
   return full ? `${full}${rest}` : port;
+}
+
+export interface PortRange {
+  prefix: string;
+  first: number;
+  last: number;
+}
+
+/** Parses a grouped-endpoint label such as 'Fa0/1-14'. Returns null for a plain port. */
+export function parsePortRange(port: string): PortRange | null {
+  const m = /^([A-Za-z]+\d+(?:\/\d+)*\/)(\d+)-(\d+)$/.exec(port.trim());
+  if (!m) return null;
+  const [, prefix = '', a = '', b = ''] = m;
+  const first = Number(a);
+  const last = Number(b);
+
+  if (last < first) throw new Error(`Invalid port range "${port}": the end is below the start`);
+  return { prefix, first, last };
+}
+
+/** Number of physical ports (and cables) a link label stands for. */
+export function portCount(port: string): number {
+  const r = parsePortRange(port);
+  return r ? r.last - r.first + 1 : 1;
+}
+
+/** The IOS interface header for a link label: 'interface range FastEthernet0/1 - 14' or 'interface GigabitEthernet0/1'. */
+export function portHeader(port: string): string {
+  const r = parsePortRange(port);
+  if (!r) return `interface ${longPort(port)}`;
+  if (r.first === r.last) return `interface ${longPort(`${r.prefix}${r.first}`)}`;
+  return `interface range ${longPort(`${r.prefix}${r.first}`)} - ${r.last}`;
 }
 
 function portKey(port: string): number[] {
@@ -60,10 +97,10 @@ function comparePorts(a: string, b: string): number {
   return 0;
 }
 
+
 function rank(id: string): number {
   if (id === 'R1') return 0;
   if (id === 'FW1') return 1;
-
   if (id === 'CORE') return 2;
   const m = /^SW(\d+)$/.exec(id);
   return m ? 3 + Number(m[1]) : 1000;
@@ -93,10 +130,10 @@ function accessVlan(design: NetworkDesign, d: Device): number | undefined {
   return undefined;
 }
 
+
 /**
  * A link is routed when it is flagged so, or when the design is an l3core
  * design and the link joins a router/firewall to the rest of the network.
-
  */
 export function isRoutedLink(design: NetworkDesign, link: Link, a: Device, b: Device): boolean {
   if (link.kind === 'routed') return true;
@@ -125,11 +162,11 @@ function trunkVlans(design: NetworkDesign, a: Device, b: Device): number[] {
 
 /** VLAN ids a link carries: [] for routed links, [access vlan] for host links, the allowed list for trunks. */
 export function linkVlans(design: NetworkDesign, link: Link): number[] {
+
   const a = findDevice(design, link.from.device);
   const b = findDevice(design, link.to.device);
   if (!a || !b) return [];
   if (isRoutedLink(design, link, a, b)) return [];
-
   const end = isEnd(a) ? a : isEnd(b) ? b : undefined;
   if (end) {
     const v = accessVlan(design, end);
@@ -138,14 +175,27 @@ export function linkVlans(design: NetworkDesign, link: Link): number[] {
   return trunkVlans(design, a, b);
 }
 
+/** 'switchport trunk encapsulation dot1q' is needed only on switch platforms that also speak ISL. */
+function needsEncap(dev: Device): boolean {
+  return isSwitchKind(dev) && ENCAP_MODELS.test(dev.model);
+}
+
 /* ------------------------------------------------------------------ */
 /* Context                                                            */
 /* ------------------------------------------------------------------ */
 
+interface BaseBlock {
+  network: string;
+  mask: string;
+}
+
 interface Ctx {
   design: NetworkDesign;
+  /** true only for router-on-a-stick designs (a firewall always forces l3core) */
   roas: boolean;
+  fw: Device | undefined;
   devices: Map<string, Device>;
+
   vlanSubnets: Map<number, Subnet>;
   vlanIds: number[];
   vlanNames: Map<number, string>;
@@ -153,6 +203,7 @@ interface Ctx {
   loopbacks: Subnet[];
   mgmt: Subnet | undefined;
   mgmtIps: Map<string, string>;
+  base: BaseBlock | undefined;
 }
 
 interface Entry {
@@ -163,11 +214,21 @@ interface Entry {
   peer: Device | undefined;
 }
 
+function parseBase(cidr: string): BaseBlock | undefined {
+  const [ip, p] = cidr.trim().split('/');
+  const prefix = Number(p);
+  if (!ip || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
+    return undefined;
+  }
+  const size = 2 ** (32 - prefix);
+  return { network: intToIp(Math.floor(ipToInt(ip) / size) * size), mask: intToIp(2 ** 32 - size) };
+}
 
 function buildCtx(design: NetworkDesign): Ctx {
   const devices = new Map<string, Device>(design.devices.map((d): [string, Device] => [d.id, d]));
   const vlanSubnets = new Map<number, Subnet>();
   for (const s of design.subnets) {
+
     if (s.kind === 'vlan' && s.vlanId !== null) vlanSubnets.set(s.vlanId, s);
   }
   const vlanNames = new Map<number, string>();
@@ -176,10 +237,12 @@ function buildCtx(design: NetworkDesign): Ctx {
     if (!vlanNames.has(id)) vlanNames.set(id, s.name);
   }
   const mgmt = vlanSubnets.get(MGMT_VLAN);
-  const roas = design.mode === 'roas';
+  const fw = design.devices.find((d) => d.kind === 'firewall');
+  const roas = design.mode === 'roas' && !fw;
   return {
     design,
     roas,
+    fw,
     devices,
     vlanSubnets,
     vlanIds: allVlanIds(design),
@@ -188,15 +251,17 @@ function buildCtx(design: NetworkDesign): Ctx {
     loopbacks: design.subnets.filter((s) => s.kind === 'loopback'),
     mgmt,
     mgmtIps: assignMgmtIps(design, mgmt, roas),
+    base: parseBase(design.requirements.baseBlock),
   };
 }
 
+/** Management addresses: a switch keeps its Device.ip when it lies inside the MGMT subnet, otherwise it gets the next free one. */
 function assignMgmtIps(design: NetworkDesign, mgmt: Subnet | undefined, roas: boolean): Map<string, string> {
   const out = new Map<string, string>();
   if (!mgmt) return out;
   const lo = ipToInt(mgmt.firstHost);
-
   const hi = ipToInt(mgmt.lastHost);
+
   const used = new Set<number>([ipToInt(mgmt.gateway ?? mgmt.firstHost)]);
   const targets = design.devices
     .filter((d) => isSwitchKind(d) && !(isCore(d) && !roas))
@@ -228,8 +293,8 @@ function linksOf(ctx: Ctx, id: string): Entry[] {
     if (link.from.device === id) {
       out.push({
         link,
-
         port: link.from.port,
+
         peerId: link.to.device,
         peerPort: link.to.port,
         peer: ctx.devices.get(link.to.device),
@@ -261,8 +326,8 @@ function isRoutedPair(ctx: Ctx, link: Link): boolean {
   return !!a && !!b && isRoutedLink(ctx.design, link, a, b);
 }
 
-
 function p2pForLink(ctx: Ctx, link: Link, fallbackIndex: number): Subnet | undefined {
+
   if (link.subnet) {
     const key = link.subnet.trim();
     const net = key.split('/')[0] ?? key;
@@ -282,6 +347,10 @@ function sideIp(sn: Subnet, selfId: string, peerId: string): string {
   return rank(selfId) <= rank(peerId) ? sn.firstHost : sn.lastHost;
 }
 
+function peerIp(sn: Subnet, selfId: string, peerId: string): string {
+  return sideIp(sn, peerId, selfId);
+}
+
 interface RoutedIf {
   port: string;
   peerId: string;
@@ -291,10 +360,10 @@ interface RoutedIf {
 function routedIfs(ctx: Ctx, dev: Device): RoutedIf[] {
   const out: RoutedIf[] = [];
   const seen = new Set<string>();
+
   for (const e of linksOf(ctx, dev.id)) {
     if (!e.peer || !isRoutedPair(ctx, e.link)) continue;
     const port = longPort(e.port);
-
     if (seen.has(port)) continue;
     seen.add(port);
     out.push({ port, peerId: e.peerId, subnet: routedSubnet(ctx, e.link) });
@@ -309,9 +378,34 @@ function loopbackFor(ctx: Ctx, dev: Device): Subnet | undefined {
   return ctx.loopbacks[dev.id === 'R1' ? 0 : 1];
 }
 
-function needsEncap(dev: Device): boolean {
-  if (dev.kind === 'l3switch') return !/(3650|3850|9[0-9]{3})/.test(dev.model);
-  return /(3560|3750|4500|6500)/.test(dev.model);
+function findCore(ctx: Ctx): Device | undefined {
+  return ctx.devices.get('CORE') ?? Array.from(ctx.devices.values()).find((d) => d.kind === 'l3switch');
+}
+
+/**
+ * Prefixes that live behind the firewall (static routing designs):
+ * every VLAN subnet, the CORE loopback and, for R1 only, the FW1-CORE link.
+ */
+function lanSubnets(ctx: Ctx, includeCoreLinks: boolean): Subnet[] {
+  const map = new Map<string, Subnet>();
+  const add = (s: Subnet | undefined): void => {
+    if (s) map.set(`${s.network}/${s.prefix}`, s);
+  };
+  for (const id of ctx.vlanIds) add(ctx.vlanSubnets.get(id));
+  const core = findCore(ctx);
+
+  if (core) {
+    const r1 = ctx.devices.get('R1');
+    const lo = loopbackFor(ctx, core);
+    const r1Lo = r1 ? loopbackFor(ctx, r1) : undefined;
+    if (lo && lo !== r1Lo) add(lo);
+    if (includeCoreLinks) {
+      for (const e of linksOf(ctx, core.id)) {
+        if (e.peer && isRoutedPair(ctx, e.link)) add(routedSubnet(ctx, e.link));
+      }
+    }
+  }
+  return Array.from(map.values());
 }
 
 function carriedVlans(ctx: Ctx, dev: Device): number[] {
@@ -327,12 +421,12 @@ function carriedVlans(ctx: Ctx, dev: Device): number[] {
 function baseLines(host: string, isSwitch: boolean): ConfigLine[] {
   const lines: ConfigLine[] = [
     L(`hostname ${host}`, 'Name the device so prompts and logs are readable'),
-
     L('no ip domain-lookup', 'Stop the CLI from freezing while it tries to resolve mistyped commands as hostnames'),
     L(`ip domain-name ${DOMAIN}`, 'A domain name is required before RSA keys for SSH can be generated'),
     L('enable secret CHANGE_ME', 'Hashed privileged-mode password (placeholder: replace it)'),
     L('username admin secret CHANGE_ME', 'Local admin account for SSH logins (placeholder password)'),
     L('service password-encryption', 'Obscure any plain-text passwords in the configuration'),
+
     L('banner motd #Authorized access only. Disconnect now if you are not authorized.#', 'Legal warning shown before login'),
     L('crypto key generate rsa modulus 2048', 'Create the 2048-bit RSA key pair that SSH needs'),
     L('ip ssh version 2', 'Allow SSH version 2 only'),
@@ -360,12 +454,12 @@ function vlanDefs(ctx: Ctx, ids: number[]): ConfigLine[] {
       L(`vlan ${id}`, `Create VLAN ${id}`),
       L(` name ${cleanName(vlanName(ctx, id))}`, 'Readable VLAN name shown in show vlan brief'),
     );
-
   }
   out.push(
     L(`vlan ${NATIVE_VLAN}`, 'Unused VLAN used as native VLAN on trunks (no user traffic rides it)'),
     L(' name NATIVE_UNUSED', 'Marks the VLAN as intentionally empty'),
   );
+
   return out;
 }
 
@@ -373,35 +467,65 @@ function aclName(id: number): string {
   return `ACL_VLAN${id}_IN`;
 }
 
+/**
+ * One inbound extended ACL per VLAN gateway, generated from design.acls in
+ * design order (first match wins, same as the connectivity matrix):
+ *  1. DHCP to the local gateway (not a VLAN-to-VLAN flow, so it is outside the matrix)
+ *  2. the design rules that apply to this source VLAN, verbatim and in order
+ *  3. return-traffic lines, only where the design is silent AND the other VLAN may start sessions here
+ *  4. explicit final deny
+ * Nothing before step 2 can bypass a design deny, because steps 1 and 3 are narrow.
+ */
 function aclSection(ctx: Ctx): ConfigLine[] {
   const out: ConfigLine[] = [];
+  const acls = ctx.design.acls;
   for (const id of ctx.vlanIds) {
     const src = ctx.vlanSubnets.get(id);
     if (!src) continue;
     out.push(
-      L(`ip access-list extended ${aclName(id)}`, `Filters traffic entering the gateway of VLAN ${id} (${vlanName(ctx, id)})`),
-      L(' permit udp any eq bootpc any eq bootps', 'DHCP requests must reach the DHCP server on this gateway, or clients get no address'),
-      L(' permit icmp any any echo-reply', 'ACLs are stateless: ping replies must be allowed back out of this VLAN'),
-      L(' permit tcp any any established', 'Return traffic of TCP sessions opened from other VLANs (stateless ACL limitation)'),
+      L(
+        `ip access-list extended ${aclName(id)}`,
+        `Filters traffic entering the gateway of VLAN ${id} (${vlanName(ctx, id)}); stateless, so replies are modelled explicitly`,
+      ),
     );
-    if (id === SERVERS_VLAN) {
-      out.push(L(' permit udp any eq domain any', 'DNS answers sent by servers must not be dropped'));
+    if (isDhcpVlan(id, vlanName(ctx, id))) {
+      out.push(
+        L(
+          ' permit udp host 0.0.0.0 eq 68 host 255.255.255.255 eq 67',
+
+          'DHCP discover/request broadcast from a client with no address yet: without it the VLAN gets no addresses',
+        ),
+        L(
+          ` permit udp ${src.network} ${src.wildcard} eq 68 host ${src.gateway ?? src.firstHost} eq 67`,
+          'DHCP renewals, unicast to the DHCP server on this gateway only',
+        ),
+      );
     }
-    for (const r of ctx.design.acls) {
-      if (r.srcVlan !== 'any' && r.srcVlan !== id) continue;
-      if (r.dstVlan === id) continue;
+    acls.forEach((r, i) => {
+      if (r.srcVlan !== 'any' && r.srcVlan !== id) return;
+      if (r.dstVlan === id) return;
       let dst = 'any';
       if (r.dstVlan !== 'any') {
         const d = ctx.vlanSubnets.get(r.dstVlan);
-
-        if (!d) continue;
+        if (!d) return;
         dst = `${d.network} ${d.wildcard}`;
       }
-      out.push(L(` ${r.action} ip ${src.network} ${src.wildcard} ${dst}`, r.note || `${r.action} traffic from VLAN ${id}`));
+      out.push(L(` ${r.action} ip ${src.network} ${src.wildcard} ${dst}`, ruleReason(r, i)));
+    });
+    for (const dstId of ctx.vlanIds) {
+      if (dstId === id) continue;
+      const d = ctx.vlanSubnets.get(dstId);
+      if (!d || !replyAllowed(acls, id, dstId)) continue;
+      const why = `Return traffic only: VLAN ${dstId} (${vlanName(ctx, dstId)}) may start sessions to this VLAN, and an inbound stateless ACL would otherwise drop the replies`;
+      out.push(
+        L(` permit icmp ${src.network} ${src.wildcard} ${d.network} ${d.wildcard} echo-reply`, why),
+        L(` permit tcp ${src.network} ${src.wildcard} ${d.network} ${d.wildcard} established`, why),
+      );
     }
-    out.push(L(' deny ip any any', 'Explicit final deny so hit counters show what is blocked'));
+    out.push(L(' deny ip any any', 'Explicit final deny (same as the implicit one) so hit counters show what is blocked'));
   }
   return out;
+
 }
 
 function natAcl(ctx: Ctx): ConfigLine[] {
@@ -417,21 +541,14 @@ function natAcl(ctx: Ctx): ConfigLine[] {
   return out;
 }
 
-function isDhcpVlan(ctx: Ctx, id: number): boolean {
-  if (id === MGMT_VLAN || id === SERVERS_VLAN) return false;
-  const n = vlanName(ctx, id).toUpperCase();
-  return n !== 'MGMT' && n !== 'SERVERS';
-}
-
 function dhcpSection(ctx: Ctx): ConfigLine[] {
   const excluded: ConfigLine[] = [];
   const pools: ConfigLine[] = [];
-
   for (const id of ctx.vlanIds) {
     const s = ctx.vlanSubnets.get(id);
-    if (!s || !isDhcpVlan(ctx, id)) continue;
+    if (!s || !isDhcpVlan(id, vlanName(ctx, id))) continue;
     const gw = s.gateway ?? s.firstHost;
-    const n = Math.max(1, Math.min(1 + Math.min(9, Math.floor((s.usableHosts - 2) / 4)), s.usableHosts - 1));
+    const n = excludedCount(s);
     const last = intToIp(ipToInt(s.firstHost) + n - 1);
     excluded.push(
       L(
@@ -441,6 +558,7 @@ function dhcpSection(ctx: Ctx): ConfigLine[] {
     );
     pools.push(
       L(`ip dhcp pool VLAN${id}_${cleanName(vlanName(ctx, id))}`, `Automatic addressing for VLAN ${id}`),
+
       L(` network ${s.network} ${s.mask}`, 'Subnet handed out to clients'),
       L(` default-router ${gw}`, 'Clients use the VLAN gateway as their default gateway'),
       L(` dns-server ${DNS_SERVER}`, 'Public DNS resolver (placeholder: use your own if you have one)'),
@@ -449,17 +567,11 @@ function dhcpSection(ctx: Ctx): ConfigLine[] {
   return [...excluded, ...pools];
 }
 
-function ospf(
-  rid: string | undefined,
-  activePorts: string[],
-  nets: Subnet[],
-  originate: boolean,
-): ConfigLine[] {
-  const out: ConfigLine[] = [L(`router ospf ${OSPF_PROCESS}`, 'Single OSPF process, everything in area 0')];
+function ospf(rid: string | undefined, activePorts: string[], nets: Subnet[], originate: boolean): ConfigLine[] {
+  const out: ConfigLine[] = [L(`router ospf ${OSPF_PROCESS}`, 'Single OSPF process, everything in area 0 (used because there is no firewall in the path)')];
   if (rid) out.push(L(` router-id ${rid}`, 'Fixed router-id so it never changes when interfaces flap'));
   out.push(L(' passive-interface default', 'No OSPF hellos toward user VLANs or the WAN'));
   for (const p of activePorts) {
-
     out.push(L(` no passive-interface ${p}`, 'Form the OSPF neighbor on this routed link only'));
   }
   for (const s of nets) {
@@ -479,6 +591,7 @@ function loopbackLines(lo: Subnet | undefined): ConfigLine[] {
   ];
 }
 
+
 function mgmtSvi(ctx: Ctx, dev: Device): ConfigLine[] {
   const ip = ctx.mgmtIps.get(dev.id);
   if (!ctx.mgmt || !ip) return [];
@@ -492,56 +605,62 @@ function mgmtSvi(ctx: Ctx, dev: Device): ConfigLine[] {
 }
 
 function portLines(ctx: Ctx, dev: Device): ConfigLine[] {
-
   const out: ConfigLine[] = [];
   const l3 = isCore(dev) && !ctx.roas;
   const seen = new Set<string>();
   for (const e of linksOf(ctx, dev.id)) {
-    const port = longPort(e.port);
+    const header = portHeader(e.port);
     const peer = e.peer;
-    if (!peer || seen.has(port)) continue;
-    seen.add(port);
+    if (!peer || seen.has(header)) continue;
+    seen.add(header);
 
     if (isEnd(peer)) {
       const vlan = accessVlan(ctx.design, peer);
-      const hosts = peer.count && peer.count > 1 ? ` (${peer.count} hosts)` : '';
+      const n = portCount(e.port);
+      const hosts = n > 1 ? ` (${n} hosts)` : '';
       out.push(
-        L(`interface ${port}`, `Port facing ${peer.name}`),
-        L(` description ${peer.name}${hosts}`, 'Label the port for troubleshooting'),
-        L(' switchport mode access', 'Fixed access port: no trunk negotiation with end devices'),
+        L(header, n > 1 ? `Ports facing ${peer.name}` : `Port facing ${peer.name}`),
+        L(` description ${peer.name}${hosts}`, 'Label the ports for troubleshooting'),
+        L(' switchport mode access', 'Fixed access ports: no trunk negotiation with end devices'),
       );
       if (vlan !== undefined) {
+
         out.push(L(` switchport access vlan ${vlan}`, `Put ${peer.name} in VLAN ${vlan} (${vlanName(ctx, vlan)})`));
       }
       out.push(
         L(' spanning-tree portfast', 'Skip the STP listening/learning delay on host ports'),
         L(' spanning-tree bpduguard enable', 'Err-disable the port if someone plugs a switch into it'),
       );
+      if (!isCore(dev)) {
+        out.push(
+          L(' switchport port-security', 'Limit which devices may use the port'),
+          L(' switchport port-security maximum 1', 'One MAC address per port'),
+          L(' switchport port-security mac-address sticky', 'Learn the connected MAC and keep it in the running config'),
+          L(' switchport port-security violation restrict', 'Drop frames from unknown MACs and log them, without shutting the port'),
+        );
+      }
       continue;
     }
 
     if (l3 && isRoutedPair(ctx, e.link)) {
       const sn = routedSubnet(ctx, e.link);
       out.push(
-        L(`interface ${port}`, `Routed uplink to ${peer.name}`),
+        L(header, `Routed uplink to ${peer.name}`),
         L(` description Routed link to ${peer.name}`, 'Label the port for troubleshooting'),
-
         L(' no switchport', 'Turn the switch port into a routed port'),
       );
       if (sn) {
-        out.push(L(` ip address ${sideIp(sn, dev.id, e.peerId)} ${sn.mask}`, 'Point-to-point /30 toward the router'));
+        out.push(L(` ip address ${sideIp(sn, dev.id, e.peerId)} ${sn.mask}`, `Point-to-point /30 toward ${peer.name}`));
       }
       out.push(L(' no shutdown', 'Bring the routed port up'));
       continue;
     }
 
     const vlans = linkVlans(ctx.design, e.link);
-    out.push(
-      L(`interface ${port}`, `Trunk toward ${peer.name}`),
-      L(` description Trunk to ${peer.name}`, 'Label the port for troubleshooting'),
-    );
+
+    out.push(L(header, `Trunk toward ${peer.name}`), L(` description Trunk to ${peer.name}`, 'Label the port for troubleshooting'));
     if (needsEncap(dev)) {
-      out.push(L(' switchport trunk encapsulation dot1q', 'This platform supports ISL too, so dot1q must be chosen explicitly'));
+      out.push(L(' switchport trunk encapsulation dot1q', `${dev.model} supports ISL too, so dot1q must be chosen explicitly`));
     }
     out.push(
       L(' switchport mode trunk', 'Fixed trunk: carries several VLANs'),
@@ -559,20 +678,19 @@ function portLines(ctx: Ctx, dev: Device): ConfigLine[] {
 /* Per-device builders                                                */
 /* ------------------------------------------------------------------ */
 
-
 function routerConfig(ctx: Ctx, dev: Device): ConfigLine[] {
   const lines = baseLines(dev.name, false);
-  const lo = loopbackLines(loopbackFor(ctx, dev));
   const loSubnet = loopbackFor(ctx, dev);
-  lines.push(...lo);
+  lines.push(...loopbackLines(loSubnet));
   if (ctx.roas) lines.push(...aclSection(ctx));
   lines.push(...natAcl(ctx));
   if (ctx.roas) lines.push(...dhcpSection(ctx));
 
   const wan = longPort(WAN_PORT);
   lines.push(
-    L(`interface ${wan}`, 'WAN interface toward the ISP'),
+    L(`interface ${wan}`, 'WAN interface toward the ISP (WAN only: nothing else uses this port)'),
     L(' description WAN uplink to the ISP', 'Label the port for troubleshooting'),
+
     L(` ip address ${WAN_IP} ${WAN_MASK}`, 'Placeholder address (TEST-NET-3): replace with the ISP-provided one'),
     L(' ip nat outside', 'Mark this side as the outside of NAT'),
     L(' no shutdown', 'Bring the WAN port up'),
@@ -580,7 +698,7 @@ function routerConfig(ctx: Ctx, dev: Device): ConfigLine[] {
 
   const routed = routedIfs(ctx, dev).filter((r) => r.port !== wan);
   if (!ctx.roas && routed.length === 0) {
-    routed.push({ port: longPort('Gi0/1'), peerId: 'CORE', subnet: ctx.p2p[0] });
+    routed.push({ port: longPort('Gi0/1'), peerId: ctx.fw ? ctx.fw.id : 'CORE', subnet: ctx.p2p[0] });
   }
 
   if (ctx.roas) {
@@ -591,7 +709,6 @@ function routerConfig(ctx: Ctx, dev: Device): ConfigLine[] {
     lines.push(
       L(`interface ${lan}`, 'Physical LAN port that carries every VLAN as a trunk'),
       L(' description Trunk to CORE (router-on-a-stick)', 'Label the port for troubleshooting'),
-
       L(' no shutdown', 'The physical port must be up for the sub-interfaces to work'),
     );
     for (const id of ctx.vlanIds) {
@@ -606,6 +723,7 @@ function routerConfig(ctx: Ctx, dev: Device): ConfigLine[] {
         L(' ip nat inside', 'Mark this side as the inside of NAT'),
       );
     }
+
   }
 
   for (const r of routed) {
@@ -614,7 +732,7 @@ function routerConfig(ctx: Ctx, dev: Device): ConfigLine[] {
       L(` description Routed link to ${r.peerId}`, 'Label the port for troubleshooting'),
     );
     if (r.subnet) {
-      lines.push(L(` ip address ${sideIp(r.subnet, dev.id, r.peerId)} ${r.subnet.mask}`, 'Point-to-point /30 toward the LAN'));
+      lines.push(L(` ip address ${sideIp(r.subnet, dev.id, r.peerId)} ${r.subnet.mask}`, `Point-to-point /30 toward ${r.peerId}`));
     }
     lines.push(
       L(' ip nat inside', 'Mark this side as the inside of NAT'),
@@ -624,11 +742,24 @@ function routerConfig(ctx: Ctx, dev: Device): ConfigLine[] {
 
   lines.push(
     L(`ip nat inside source list NAT_INSIDE interface ${wan} overload`, 'PAT: all inside hosts share the WAN address'),
-
-    L(`ip route 0.0.0.0 0.0.0.0 ${WAN_GATEWAY}`, 'Default route to the ISP (placeholder gateway)'),
+    L(`ip route 0.0.0.0 0.0.0.0 ${WAN_GATEWAY}`, 'Default route out of the WAN to the ISP (placeholder gateway)'),
   );
 
-  if (!ctx.roas) {
+  if (ctx.fw) {
+    const hop = routed[0];
+    const hopIp = hop?.subnet ? peerIp(hop.subnet, dev.id, hop.peerId) : undefined;
+    if (hopIp) {
+      lanSubnets(ctx, true).forEach((s, i) => {
+        lines.push(
+          L(
+            `ip route ${s.network} ${s.mask} ${hopIp}`,
+            i === 0 ? STATIC_WHY : `Reach ${s.network}/${s.prefix} through the firewall`,
+          ),
+        );
+
+      });
+    }
+  } else if (!ctx.roas) {
     const nets: Subnet[] = [];
     if (loSubnet) nets.push(loSubnet);
     for (const r of routed) if (r.subnet) nets.push(r.subnet);
@@ -657,8 +788,8 @@ function coreConfig(ctx: Ctx, dev: Device): ConfigLine[] {
   lines.push(...vlanDefs(ctx, ctx.vlanIds));
   if (ctx.vlanIds.length > 0) {
     lines.push(L(`spanning-tree vlan ${ctx.vlanIds.join(',')} root primary`, 'CORE is the root bridge for every VLAN'));
-
   }
+
   const lo = l3 ? loopbackFor(ctx, dev) : undefined;
   lines.push(...loopbackLines(lo));
   if (l3) lines.push(...aclSection(ctx), ...dhcpSection(ctx));
@@ -677,24 +808,37 @@ function coreConfig(ctx: Ctx, dev: Device): ConfigLine[] {
       );
     }
     const routed = routedIfs(ctx, dev);
-    const nets: Subnet[] = [];
-    for (const id of ctx.vlanIds) {
-      const s = ctx.vlanSubnets.get(id);
-      if (s) nets.push(s);
-    }
-    for (const r of routed) if (r.subnet) nets.push(r.subnet);
-    if (lo) nets.push(lo);
-    const first = routed[0];
-    const rid = lo ? lo.network : first?.subnet ? sideIp(first.subnet, dev.id, first.peerId) : undefined;
-    lines.push(
-      ...ospf(
-        rid,
-        routed.map((r) => r.port),
+    if (ctx.fw) {
+      const hop = routed[0];
+      const hopIp = hop?.subnet ? peerIp(hop.subnet, dev.id, hop.peerId) : undefined;
+      if (hopIp) {
+        lines.push(
+          L(
+            `ip route 0.0.0.0 0.0.0.0 ${hopIp}`,
+            'Default route: everything outside the LAN goes to the firewall inside interface (static routing is used in firewall designs)',
+          ),
+        );
+      }
+    } else {
+      const nets: Subnet[] = [];
+      for (const id of ctx.vlanIds) {
 
-        nets,
-        false,
-      ),
-    );
+        const s = ctx.vlanSubnets.get(id);
+        if (s) nets.push(s);
+      }
+      for (const r of routed) if (r.subnet) nets.push(r.subnet);
+      if (lo) nets.push(lo);
+      const first = routed[0];
+      const rid = lo ? lo.network : first?.subnet ? sideIp(first.subnet, dev.id, first.peerId) : undefined;
+      lines.push(
+        ...ospf(
+          rid,
+          routed.map((r) => r.port),
+          nets,
+          false,
+        ),
+      );
+    }
   } else {
     lines.push(...mgmtSvi(ctx, dev));
   }
@@ -709,7 +853,9 @@ function accessConfig(ctx: Ctx, dev: Device): ConfigLine[] {
   return lines;
 }
 
+/** ASA 5506-X style (Cisco ASA syntax): outside faces R1, inside faces CORE, static routes both ways. */
 function firewallConfig(ctx: Ctx, dev: Device): ConfigLine[] {
+
   const lines: ConfigLine[] = [
     L(`hostname ${dev.name}`, 'Name the device so prompts and logs are readable'),
     L(`domain-name ${DOMAIN}`, 'A domain name is required before RSA keys for SSH can be generated'),
@@ -718,12 +864,10 @@ function firewallConfig(ctx: Ctx, dev: Device): ConfigLine[] {
     L('aaa authentication ssh console LOCAL', 'Authenticate SSH logins against the local account'),
     L('crypto key generate rsa modulus 2048', 'Create the 2048-bit RSA key pair that SSH needs'),
     L('ssh version 2', 'Allow SSH version 2 only'),
-    L('ssh timeout 10', 'Log out idle SSH sessions after 10 minutes'),
     L('banner motd Authorized access only', 'Legal warning shown before login'),
   ];
 
   interface FwIf {
-
     port: string;
     name: string;
     level: number;
@@ -737,13 +881,14 @@ function firewallConfig(ctx: Ctx, dev: Device): ConfigLine[] {
     const port = longPort(e.port);
     if (seen.has(port)) continue;
     seen.add(port);
-    const outside = e.peerId === 'R1' || e.peer?.kind === 'router';
+    const outside = e.peer?.kind === 'router';
     let name = 'outside';
     let level = 0;
     if (!outside) {
       name = inside === 0 ? 'inside' : `dmz${inside}`;
       level = inside === 0 ? 100 : 50;
       inside += 1;
+
     }
     ifs.push({ port, name, level, peerId: e.peerId, subnet: routedSubnet(ctx, e.link) });
   }
@@ -751,54 +896,70 @@ function firewallConfig(ctx: Ctx, dev: Device): ConfigLine[] {
   for (const i of ifs) {
     lines.push(
       L(`interface ${i.port}`, `Firewall interface toward ${i.peerId}`),
-      L(` nameif ${i.name}`, 'Security zone name used in policies and routes'),
-      L(` security-level ${i.level}`, i.level === 0 ? 'Least trusted zone' : 'Trusted zone: may initiate traffic toward lower levels'),
+      L(` nameif ${i.name}`, 'Security zone name used in policies, ACLs and routes'),
+      L(
+        ` security-level ${i.level}`,
+        i.level === 0 ? 'Least trusted zone: nothing may enter unless it answers inside traffic' : 'Trusted zone: may initiate traffic toward lower levels',
+      ),
     );
     if (i.subnet) {
       lines.push(L(` ip address ${sideIp(i.subnet, dev.id, i.peerId)} ${i.subnet.mask}`, 'Point-to-point /30 address from the design'));
-
-    } else {
-      lines.push(L(' ! set the IP address for this link manually', 'The design has no point-to-point subnet for this link'));
     }
     lines.push(L(' no shutdown', 'Bring the interface up'));
   }
 
-  if (ifs.some((i) => i.name === 'inside')) {
+  const insideIf = ifs.find((i) => i.name === 'inside');
+  const outsideIf = ifs.find((i) => i.name === 'outside');
+
+  if (insideIf) {
+    const sources: Array<{ net: string; mask: string }> = [];
+    const itId = ctx.vlanIds.find((id) => vlanName(ctx, id).trim().toUpperCase() === 'IT');
+    const it = itId === undefined ? undefined : ctx.vlanSubnets.get(itId);
+    if (it) sources.push({ net: it.network, mask: it.mask });
+    if (ctx.mgmt) sources.push({ net: ctx.mgmt.network, mask: ctx.mgmt.mask });
+    if (sources.length === 0 && ctx.base) sources.push({ net: ctx.base.network, mask: ctx.base.mask });
+    for (const s of sources) {
+      lines.push(L(`ssh ${s.net} ${s.mask} inside`, 'Allow SSH management only from IT / management addresses on the inside'));
+    }
+
+    lines.push(L('ssh timeout 10', 'Log out idle SSH sessions after 10 minutes'));
+  }
+
+  lines.push(
+    L('access-list OUTSIDE_IN extended deny ip any any', 'Nothing unsolicited may enter from the internet side (replies to inside-initiated sessions are allowed by the stateful engine)'),
+    L('access-group OUTSIDE_IN in interface outside', 'Apply the inbound policy to the outside interface'),
+  );
+  if (insideIf) {
+    if (ctx.base) {
+      lines.push(L(`access-list INSIDE_OUT extended permit ip ${ctx.base.network} ${ctx.base.mask} any`, 'Only addresses from the design block may leave through the firewall (anti-spoofing)'));
+    } else {
+      for (const id of ctx.vlanIds) {
+        const s = ctx.vlanSubnets.get(id);
+        if (s) lines.push(L(`access-list INSIDE_OUT extended permit ip ${s.network} ${s.mask} any`, `Let VLAN ${id} leave through the firewall`));
+      }
+    }
     lines.push(
-      L(
-        ctx.mgmt ? `ssh ${ctx.mgmt.network} ${ctx.mgmt.mask} inside` : 'ssh 0.0.0.0 0.0.0.0 inside',
-        'Allow SSH management from the inside only',
-      ),
+      L('access-list INSIDE_OUT extended deny ip any any', 'Anything else is dropped'),
+      L('access-group INSIDE_OUT in interface inside', 'Apply the outbound policy to the inside interface'),
     );
   }
+
   lines.push(
     L('policy-map global_policy', 'Default inspection policy'),
     L(' class inspection_default', 'Match the default inspection traffic class'),
-    L('  inspect icmp', 'Let ping replies back in without opening the outside'),
+    L('  inspect icmp', 'Track ping so echo-replies from the internet are allowed back in'),
+    L('service-policy global_policy global', 'Activate the inspection policy on all interfaces (already the default; written out explicitly)'),
   );
 
-  if (!ctx.roas) {
-    const nets = ifs.map((i) => i.subnet).filter((s): s is Subnet => s !== undefined);
-    if (nets.length > 0) {
-      lines.push(L(`router ospf ${OSPF_PROCESS}`, 'Exchange routes with R1 and CORE'));
-      for (const s of nets) {
-        lines.push(L(` network ${s.network} ${s.mask} area 0`, `Run OSPF on ${s.network}/${s.prefix}`));
-      }
-    }
-  } else {
-    for (const i of ifs) {
-      if (!i.subnet) continue;
-      const peerIp = rank(i.peerId) <= rank(dev.id) ? i.subnet.firstHost : i.subnet.lastHost;
+  const outHop = outsideIf?.subnet ? peerIp(outsideIf.subnet, dev.id, outsideIf.peerId) : undefined;
+  if (outHop) {
+    lines.push(L(`route outside 0.0.0.0 0.0.0.0 ${outHop}`, 'Default route out through R1, which does the NAT. ' + STATIC_WHY));
 
-      if (i.name === 'outside') {
-        lines.push(L(`route outside 0.0.0.0 0.0.0.0 ${peerIp}`, 'Default route toward the edge router'));
-      } else if (i.name === 'inside') {
-        for (const id of ctx.vlanIds) {
-          const s = ctx.vlanSubnets.get(id);
-          if (!s) continue;
-          lines.push(L(`route inside ${s.network} ${s.mask} ${peerIp}`, `Route to VLAN ${id} via the inside neighbor`));
-        }
-      }
+  }
+  const inHop = insideIf?.subnet ? peerIp(insideIf.subnet, dev.id, insideIf.peerId) : undefined;
+  if (inHop) {
+    for (const s of lanSubnets(ctx, false)) {
+      lines.push(L(`route inside ${s.network} ${s.mask} ${inHop}`, `Reach ${s.network}/${s.prefix} through CORE`));
     }
   }
   return lines;
@@ -819,4 +980,4 @@ export function generateConfigs(design: NetworkDesign): DeviceConfig[] {
     else lines = accessConfig(ctx, dev);
     return { deviceId: dev.id, hostname: dev.name, lines };
   });
-          }
+}
