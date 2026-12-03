@@ -10,6 +10,8 @@ export type Category =
   | 'printer'
   | 'ipphone'
   | 'ap'
+  | 'camera'
+  | 'sensor'
   | 'other';
 
 export type NetworkType = 'LAN' | 'WAN';
