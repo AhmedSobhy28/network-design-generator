@@ -34,7 +34,7 @@ input[type='checkbox'] { width: auto; accent-color: var(--primary); }
 .tabpanel { animation: rise 0.35s ease both; }
 .canvas { position: relative; height: 620px; padding: 0; overflow: hidden; }
 .react-flow { background: transparent; }
-.dev-node { display: grid; justify-items: center; gap: 2px; width: 150px; text-align: center; }
+.dev-node { display: grid; justify-items: center; gap: 2px; width: 120px; text-align: center; }
 .dev-name { font-family: var(--font-head); font-weight: 600; }
 .dev-model { font-size: 11px; color: var(--muted); }
 .dev-ip { font-size: 10px; color: var(--primary); }
@@ -143,6 +143,10 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .export-bar { margin-bottom: 0; }
 
 .canvas-actions { position: absolute; left: 12px; top: 10px; display: flex; gap: 6px; z-index: 6; }
+.ai-review { display: grid; gap: 12px; max-width: 760px; }
+.ai-review input { width: 100%; }
+.panel-inset { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+.ai-text { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; line-height: 1.55; margin: 6px 0 0; }
 
 /* sequential reveal: nodes pop in, solid cables draw themselves, dashed cables fade */
 @keyframes ndg-pop { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
