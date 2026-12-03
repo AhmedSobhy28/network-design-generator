@@ -91,7 +91,7 @@ export function recommendHardware(_design: Design, insts: Inst[]): HardwareRecom
 
   const ends = new Map<string, Inst[]>();
   for (const i of insts) {
-    if (['pc', 'laptop', 'server', 'printer', 'ap', 'ipphone', 'other'].includes(i.dev.category)) ends.set(i.model.id, [...(ends.get(i.model.id) ?? []), i]);
+    if (['pc', 'laptop', 'server', 'printer', 'ap', 'camera', 'sensor', 'ipphone', 'other'].includes(i.dev.category)) ends.set(i.model.id, [...(ends.get(i.model.id) ?? []), i]);
   }
   for (const [, list] of ends) {
     const m = list[0].model;
