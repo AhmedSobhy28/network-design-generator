@@ -44,7 +44,6 @@ input[type='checkbox'] { width: auto; accent-color: var(--primary); }
 .canvas-stack { display: grid; gap: 8px; }
 .legend { position: static; list-style: none; margin: 0 2px; padding: 6px 8px; background: transparent; border: none; font-size: 11px; display: flex; flex-wrap: wrap; gap: 4px 14px; z-index: 5; }
 .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
-.react-flow__controls-button { background: var(--surface-2); color: var(--text); border-color: var(--border); fill: var(--text); }
 .table-wrap { overflow: auto; max-height: 640px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th { position: sticky; top: 0; background: var(--surface-2); text-align: left; color: var(--muted); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; }
@@ -242,7 +241,6 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
   .canvas .react-flow { flex: 1 1 0; height: auto !important; min-height: 0; }
   .canvas-actions { position: static; flex-wrap: wrap; padding: 8px; }
   .canvas-actions .chip { min-height: 40px; padding: 4px 12px; }
-  .react-flow__controls { display: none; }
   .table-wrap { max-height: none; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .code { max-height: 70vh; }
   .why-pick { flex-wrap: wrap; }
@@ -256,7 +254,7 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .ndg-exporting .ndg-node-reveal, .ndg-exporting .ndg-node-reveal .dev-node, .ndg-exporting .ndg-edge-reveal.edge-draw .react-flow__edge-path, .ndg-exporting .ndg-edge-reveal.edge-fade, .ndg-exporting .edge-label.reveal, .ndg-exporting .react-flow__node, .ndg-exporting .react-flow__edge { animation: none !important; transition: none !important; opacity: 1 !important; stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
 
-.site-footer { text-align: center; color: var(--muted); font-size: 13px; padding: 28px 12px 8px; }
+.site-footer { text-align: center; color: var(--muted); font-size: 13px; letter-spacing: 0.02em; margin-top: 28px; padding: 16px 12px 4px; border-top: 1px solid var(--border); }
 
 /* contrast: small grey text and the Draw button */
 .draw-btn { color: #020817; }
@@ -266,3 +264,6 @@ html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
 
 .open-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .open-row .hint { margin: 0; font-size: 12px; }
+
+.zoom-group { display: inline-flex; gap: 6px; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--border); }
+.zoom-group .chip { min-width: 40px; text-align: center; }
