@@ -74,6 +74,10 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     });
   }
 
+  for (const w of design.wireless ?? []) {
+    edges.push({ id: `W-${w.device}`, source: w.ap, target: w.device, label: 'Wi-Fi | Wi-Fi', cable: 'Wireless', kind: 'access' });
+  }
+
   // Layout by role. Every gateway heads its own branch: a tidy tree of its switches and end
   // devices hangs below it. Gateways share one row (the hub of the router links in the middle),
   // and "top" nodes - the internet cloud and the meeting-point switch that joins routers - sit
