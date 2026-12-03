@@ -65,7 +65,7 @@ export function recommendHardware(_design: Design, insts: Inst[]): HardwareRecom
         recommended: label('5506-X'),
         status: 'ok',
         quantity: 1,
-        why: `${i.dev.name} uses ${eth} of ${i.model.ports.length} interfaces. The ASA 5506-X is the firewall this tool generates config for. ${i.model.note}`,
+        why: `${i.dev.name} uses ${eth} of ${i.model.ports.length} interfaces. The ASA 5506 is the firewall this tool generates config for. ${i.model.note}`,
       });
     }
   }
