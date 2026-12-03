@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import type { Design } from '../../types/project';
+import { candidateModels, generateReview, listModels, ModelUnavailableError } from '../../utils/gemini';
 
 const KEY_STORE = 'ndg-gemini-api-key';
-const MODEL = 'gemini-2.0-flash';
 
 function summarize(design: Design): string {
   const lines: string[] = [];
@@ -40,7 +40,7 @@ const PROMPT = [
 type State =
   | { phase: 'idle' }
   | { phase: 'busy' }
-  | { phase: 'done'; text: string }
+  | { phase: 'done'; text: string; model: string }
   | { phase: 'error'; message: string };
 
 /**
@@ -66,27 +66,31 @@ export function AiReviewTab({ design }: { design: Design }): ReactElement {
       return;
     }
     setState({ phase: 'busy' });
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(k)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: `${PROMPT}\n${summarize(design)}` }] }] }),
-      });
-      if (!res.ok) {
-        const body = (await res.text()).slice(0, 300);
-        setState({ phase: 'error', message: `Gemini answered with HTTP ${res.status}. ${res.status === 400 || res.status === 403 ? 'Check the API key.' : ''} (${body})` });
+    const prompt = `${PROMPT}\n${summarize(design)}`;
+    // Google retires model names without warning, so read the list of models this key can
+    // use and pick the newest flash; when the list fails, try the known names newest first.
+    const listed = await listModels(k);
+    for (const model of candidateModels(listed)) {
+      try {
+        const result = await generateReview(k, model, prompt);
+        setState({ phase: 'done', text: result.text, model: result.model });
+        return;
+      } catch (err) {
+        if (err instanceof ModelUnavailableError) continue; // retired model name: try the next one
+        const message =
+          err instanceof TypeError
+            ? 'Could not reach Google. Check your internet connection and try again.'
+            : err instanceof Error
+              ? err.message
+              : 'Gemini did not answer. Try again.';
+        setState({ phase: 'error', message });
         return;
       }
-      const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
-      if (!text) {
-        setState({ phase: 'error', message: 'Gemini returned an empty answer. Try again.' });
-        return;
-      }
-      setState({ phase: 'done', text });
-    } catch {
-      setState({ phase: 'error', message: 'Could not reach Google. Check your internet connection and try again.' });
     }
+    setState({
+      phase: 'error',
+      message: 'None of the Gemini models this app knows answered - Google may have renamed them again. Check aistudio.google.com for the current model names and tell the developer.',
+    });
   };
 
   return (
@@ -124,7 +128,7 @@ export function AiReviewTab({ design }: { design: Design }): ReactElement {
       {state.phase === 'error' ? <p className="error" role="alert">{state.message}</p> : null}
       {state.phase === 'done' ? (
         <div className="ai-answer panel-inset">
-          <p className="hint">Answer from Google Gemini ({MODEL}), about your design - an opinion to discuss with your teacher, not a verified fact:</p>
+          <p className="hint">Answer from Google Gemini ({state.model}), about your design - an opinion to discuss with your teacher, not a verified fact:</p>
           <pre className="ai-text">{state.text}</pre>
         </div>
       ) : null}
