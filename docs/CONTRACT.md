@@ -25,3 +25,12 @@ All modules are pure TypeScript, strict mode, no runtime dependencies, determini
 - `src/generators/cabling.ts`: `buildCablingTable(design)` returning `{ from, fromPort, to, toPort, cable, vlans }[]`.
 - `src/exports/*`: `exportPng`, `exportPdf`, `exportZip`, `exportJson`.
 - `src/components/icons/DeviceIcons.tsx`: `DeviceIcon({ kind, size })`, Packet Tracer look-alike SVGs (own drawings, no Cisco assets).
+
+## Amendments after cross-review (these override the text above)
+- Firewall (clinic, school) is inline: `R1 Gi0/1 <-> FW1 Gi0/0`, `FW1 Gi0/1 <-> CORE Gi1/0/1`, both routed /30 links. R1 `Gi0/0` is WAN only. A firewall forces `l3core`.
+- p2p link count: roas 0, l3core 1, l3core with firewall 2. Loopbacks: roas 1, l3core 2.
+- Models: ISR 4331, Catalyst 2960-24TT (access and roas core), Catalyst 3650-24PS (L3 core), ASA 5506-X, Server-PT, PC-PT, Printer-PT.
+- Grouped end devices keep one link with a port range label such as `Fa0/1-14`; split groups are named `PCS-30-2`. Access switches use `Fa0/1..22` for hosts.
+- Department VLAN ids skip 99, 100, 110 and 200. Growth uses integer math. Loopbacks never use the last address of the base block.
+- ACL policy is explicit: guest to internet only; departments reach servers, printers and the internet; printers reach servers; servers get explicit permits back; MGMT only from IT.
+- Models in `hardware.ts` use the same 22-host rule as the topology.
