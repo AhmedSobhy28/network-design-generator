@@ -8,10 +8,10 @@ import { HardwareTab } from '../components/tabs/HardwareTab';
 import { IpPlanTab } from '../components/tabs/IpPlanTab';
 import { MatrixTab } from '../components/tabs/MatrixTab';
 import { TopologyCanvas } from '../components/TopologyCanvas';
-import { Wizard } from '../components/Wizard';
+import { Builder } from '../components/Builder';
 import { useDesign } from '../hooks/useDesign';
-import type { Requirements } from '../types/network';
-import { PRESETS } from '../utils/presets';
+import type { Project } from '../types/project';
+import { EXAMPLES } from '../utils/examples';
 
 const TABS = [
   { id: 'topology', label: 'Topology' },
@@ -19,15 +19,15 @@ const TABS = [
   { id: 'configs', label: 'Configs' },
   { id: 'matrix', label: 'Ping matrix' },
   { id: 'cabling', label: 'Cabling' },
-  { id: 'hardware', label: 'Recommended hardware' },
+  { id: 'hardware', label: 'Recommended devices' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
 
 export default function Home(): ReactElement {
-  const [req, setReq] = useState<Requirements>(PRESETS[1].requirements);
+  const [project, setProject] = useState<Project>(EXAMPLES[0].project);
   const [tab, setTab] = useState<TabId>('topology');
-  const result = useDesign(req);
+  const result = useDesign(project);
   const { design } = result;
 
   return (
@@ -37,26 +37,27 @@ export default function Home(): ReactElement {
           <span className="dot" />
           <h1>Network Design Generator</h1>
         </div>
-        <p className="tagline">Devices and purpose in. Topology, IP plan, Cisco configs, ping matrix and cabling out.</p>
+        <p className="tagline">You choose the devices and networks. It draws the topology and gives the IP plan, configs, cables, ports and ping tests.</p>
       </header>
 
       <div className="layout">
         <aside>
-          <Wizard value={req} onChange={setReq} />
+          <Builder value={project} onChange={setProject} />
         </aside>
 
         <main className="panel result">
-          {result.error ? (
+          {result.errors.length > 0 ? (
             <div className="error" role="alert">
-              <strong>Cannot build this design.</strong> {result.error}
+              <strong>Cannot build this design yet.</strong>
+              <ul>{result.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
             </div>
           ) : (
             <>
               <ul className="stats">
-                <li><b>{design.mode === 'roas' ? 'Router on a stick' : 'Layer 3 core'}</b><span>mode</span></li>
-                <li><b>{design.vlans.length}</b><span>VLANs</span></li>
-                <li><b>{design.devices.length}</b><span>device nodes</span></li>
-                <li><b>{design.links.length}</b><span>links</span></li>
+                <li><b>{design.project.name.trim() || 'Untitled'}</b><span>project</span></li>
+                <li><b>{design.networks.length}</b><span>networks</span></li>
+                <li><b>{design.devices.length}</b><span>devices</span></li>
+                <li><b>{design.links.length}</b><span>cables</span></li>
               </ul>
               <ExportBar result={result} showTopology={() => setTab('topology')} />
               <div className="tabs" role="tablist">
