@@ -5,6 +5,7 @@
 npm ci
 npm run dev      # local dev server
 npm test         # engine unit + property tests
+npm run build && npm run test:e2e   # browser tests (first time: npx playwright install chromium)
 npm run lint
 npm run build
 ```
