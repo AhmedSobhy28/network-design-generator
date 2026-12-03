@@ -124,7 +124,7 @@ export function TopologyCanvas({ design }: { design: Design }): ReactElement {
         <li><i style={{ background: '#8FA3C7' }} /> straight-through</li>
         <li><i style={{ background: '#22D3EE' }} /> cross-over</li>
         <li><i style={{ background: '#FF6B8B' }} /> serial DCE</li>
-        <li className="mono">label = port on the upper device | port on the lower device</li>
+        <li className="mono">label: upper port | lower port</li>
       </ul>
     </div>
   );
