@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
-import type { DeviceConfig } from '../../types/network';
+import type { DeviceConfig } from '../../types/project';
 
 export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactElement {
   const [selected, setSelected] = useState(configs[0]?.deviceId ?? '');
@@ -52,8 +52,8 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
         ))}
       </pre>
       <p className="note">
-        Generated configs are templates. Passwords are CHANGE_ME placeholders. Verify them in Packet Tracer, GNS3 or
-        CML before using them on real equipment.
+        Generated configs are templates. Passwords are CHANGE_ME placeholders. In Packet Tracer, open the device, choose the CLI tab, press Enter,
+        type enable, then configure terminal and paste. End devices are set from the IP plan tab.
       </p>
     </div>
   );
