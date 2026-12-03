@@ -1,4 +1,5 @@
 import type { Project } from '../types/project';
+import { DEFAULT_OFFICES, officesProject } from './offices';
 
 /** Optional starting points. The user can change everything. */
 export interface Example {
@@ -122,5 +123,10 @@ export const EXAMPLES: Example[] = [
         { id: 'd29', category: 'other', model: 'WiredEndDevice-PT', quantity: 1, networks: ['n6'] },
       ],
     },
+  },
+  {
+    id: 'offices',
+    label: '4 offices (2 PCs, phone, printer each)',
+    project: officesProject('Four offices', '10.0.0.0/16', DEFAULT_OFFICES),
   },
 ];
