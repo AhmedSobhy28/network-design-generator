@@ -1,30 +1,44 @@
 import type { ReactElement } from 'react';
 
+import { cableHelp } from '../../generators/cabling';
 import type { CablingRow } from '../../generators/cabling';
+import type { Cable } from '../../types/project';
 
 export function CablingTab({ rows }: { rows: CablingRow[] }): ReactElement {
-  const total = rows.reduce((n, r) => n + r.cables, 0);
+  const kinds = [...new Set(rows.map((r) => r.cable))] as Cable[];
   return (
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th>From</th><th>Port</th><th>To</th><th>Port</th><th>Cable</th><th>Qty</th><th>VLANs</th></tr>
+          <tr><th>#</th><th>From</th><th>Port</th><th>To</th><th>Port</th><th>Cable</th><th>Network</th><th>Note</th></tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
+          {rows.map((r) => (
+            <tr key={r.n}>
+              <td>{r.n}</td>
               <td>{r.from}</td>
               <td className="mono">{r.fromPort}</td>
               <td>{r.to}</td>
               <td className="mono">{r.toPort}</td>
               <td>{r.cable}</td>
-              <td>{r.cables}</td>
-              <td className="mono">{r.vlans}</td>
+              <td>{r.network}</td>
+              <td>{r.note}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="note">{total} cables in total. Port names follow the generator; map them to the real interface names of the chosen model.</p>
+      <ul className="cable-help">
+        {kinds.map((k) => (
+          <li key={k}><b>{k}:</b> {cableHelp(k)}</li>
+        ))}
+      </ul>
+      <p className="note">
+        {rows.length} cables. Rule used (from the Packet Tracer help): different kinds of device get a straight-through
+        cable, the same kind get a cross-over. Packet Tracer's automatic cable (the lightning bolt) picks the right
+        one for you. For console access use the Console cable from a PC to the device's Console port.
+        Port names come from the catalog: models marked "recalled" in the hardware tab should be checked on the
+        device's Physical tab.
+      </p>
     </div>
   );
 }
