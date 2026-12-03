@@ -242,7 +242,7 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
   .canvas .react-flow { flex: 1 1 0; height: auto !important; min-height: 0; }
   .canvas-actions { position: static; flex-wrap: wrap; padding: 8px; }
   .canvas-actions .chip { min-height: 40px; padding: 4px 12px; }
-  .react-flow__controls-button { width: 40px; height: 40px; }
+  .react-flow__controls { display: none; }
   .table-wrap { max-height: none; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .code { max-height: 70vh; }
   .why-pick { flex-wrap: wrap; }
