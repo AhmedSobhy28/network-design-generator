@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { Dropdown } from './Dropdown';
 import { isEndDevice } from '../engine/catalog';
 import { explainPing } from '../generators/why';
 import type { MatrixRow } from '../generators/matrix';
@@ -18,15 +19,9 @@ export function PingWhy({ design, matrix }: { design: Design; matrix: MatrixRow[
       <h3>Why will it ping?</h3>
       <p className="hint">Pick two devices to see if a ping between them works and why. A prediction from the design, not a simulation.</p>
       <div className="why-pick">
-        <select aria-label="From device" value={a} onChange={(e) => setA(e.target.value)}>
-          <option value="">From...</option>
-          {ends.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
-        </select>
+        <Dropdown label="From device" value={a} placeholder="From..." options={ends.map((d) => ({ value: d.name, label: d.name }))} onChange={setA} />
         <span>to</span>
-        <select aria-label="To device" value={b} onChange={(e) => setB(e.target.value)}>
-          <option value="">To...</option>
-          {ends.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
-        </select>
+        <Dropdown label="To device" value={b} placeholder="To..." options={ends.map((d) => ({ value: d.name, label: d.name }))} onChange={setB} />
       </div>
       {res ? (
         <div className={res.ok ? 'why-result ok' : 'why-result bad'} role="status">
