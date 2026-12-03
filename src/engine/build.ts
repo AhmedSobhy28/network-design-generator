@@ -420,12 +420,7 @@ function build(rawProject: Project): Design {
     const wirelessEnds = members.filter((i) => WIRELESS.has(i.dev.category) && i.dev.networkIds[0] === lan.id);
     const endpoints = members.filter((i) => isEndDevice(i.dev.category) && !WIRELESS.has(i.dev.category) && i.dev.networkIds[0] === lan.id);
     const aps = endpoints.filter((i) => i.dev.category === 'ap');
-    if (wirelessEnds.length > 0 && aps.length === 0) {
-      const ap = addInst('ap', 'AccessPoint-PT', [lan.id], { auto: true, autoReason: `LAN "${lan.name}" has smartphones or tablets, which join only over Wi-Fi, so an access point was added.` });
-      endpoints.push(ap);
-      aps.push(ap);
-      messages.push({ level: 'info', text: `${ap.dev.name} (Access Point) was added automatically. ${ap.dev.autoReason}` });
-    }
+    // An access point is never required: with no AP, phones and tablets use the home gateway's Wi-Fi if the LAN has one.
     const gwIsL3 = gw?.dev.category === 'l3switch';
     const vlan = vlanOf.get(lan.id) ?? 10;
     if (!gw) {
@@ -552,8 +547,15 @@ function build(rawProject: Project): Design {
       if (isGateway(e.dev.category)) demoted.set(e.dev.name, ep);
       onHub += 1;
     }
+    const wifiHost = aps.length > 0 ? aps : gw && gw.model.id === '819HGW' ? [gw] : [];
+    if (wirelessEnds.length > 0 && wifiHost.length === 0) {
+      messages.push({
+        level: 'info',
+        text: `LAN "${lan.name}" has ${wirelessEnds.length} smartphone or tablet and no access point or home gateway. They are listed with their addresses but are not connected in the drawing. Add an access point if you want them joined over Wi-Fi.`,
+      });
+    }
     wirelessEnds.forEach((w, i) => {
-      wireless.push({ device: w.dev.name, ap: aps[i % aps.length].dev.name, networkId: lan.id });
+      if (wifiHost.length > 0) wireless.push({ device: w.dev.name, ap: wifiHost[i % wifiHost.length].dev.name, networkId: lan.id });
     });
   }
 
