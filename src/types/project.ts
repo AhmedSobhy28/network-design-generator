@@ -52,8 +52,8 @@ export interface Project {
 }
 
 export type Cable =
-  | 'Copper straight-through'
-  | 'Copper cross-over'
+  | 'Copper Straight-Through'
+  | 'Copper Cross-Over'
   | 'Serial DCE'
   | 'Console';
 
