@@ -207,3 +207,5 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .why-result.bad { background: rgba(244, 63, 94, 0.14); border: 1px solid #f43f5e; }
 .why-result ol { margin: 6px 0 0; padding-left: 20px; }
 .step.describe > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.code-line .why.ar { display: block; color: #7ee0c3; font-family: inherit; text-align: right; }
+.code-line .why.ar.unknown { color: #8a93a6; }
