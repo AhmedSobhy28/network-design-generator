@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { moveDevice } from '../utils/move';
 import type { ReactElement } from 'react';
 
 import { ExportBar } from '../components/ExportBar';
@@ -109,6 +110,15 @@ export default function Home(): ReactElement {
       patchDrawn({ manualLinks: (drawn?.manualLinks ?? []).filter((m) => !pairs.some((p) => (p.a === m.a && p.b === m.b) || (p.a === m.b && p.b === m.a))) });
     },
     onResetLayout: () => { remember(); patchDrawn({ positions: {} }); },
+    onMoveDevice: (name, lanId) => {
+      if (!drawn) return 'Nothing is drawn yet.';
+      const r = moveDevice(drawn, result.design, name, lanId);
+      if (!r.ok) return r.reason;
+      remember();
+      setDrawn(r.project);
+      setProject((p) => ({ ...p, devices: r.project.devices, positions: {} }));
+      return null;
+    },
     onUndo: undo,
     onRedo: redo,
     canUndo: past.length > 0,
