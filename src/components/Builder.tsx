@@ -4,6 +4,8 @@ import type { ReactElement } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, isGateway, modelsFor } from '../engine/catalog';
 import type { Category, DeviceInput, NetworkInput, Project } from '../types/project';
 import { EXAMPLES } from '../utils/examples';
+import { askGemini } from '../utils/gemini';
+import { buildDescribePrompt, extractJson, specToProject } from '../utils/describe';
 import { DEFAULT_OFFICES, MAX_OFFICES, officesProject } from '../utils/offices';
 import type { OfficesInput } from '../utils/offices';
 
@@ -12,6 +14,17 @@ interface BuilderProps {
   onChange: (next: Project) => void;
   /** First error per device row, shown next to that row. */
   rowErrors?: Record<string, string>;
+  /** Called with a finished project when the AI description was understood; the page draws it right away. */
+  onDescribe?: (next: Project) => void;
+}
+
+const KEY_STORE = 'ndg-gemini-api-key';
+
+interface DescribeState {
+  phase: 'idle' | 'busy' | 'done' | 'error';
+  message?: string;
+  summary?: string[];
+  notes?: string[];
 }
 
 function nextId(prefix: string, used: string[]): string {
@@ -30,8 +43,41 @@ function toQty(raw: string): number {
  * lands in one LAN automatically. Manual LAN/WAN editing lives behind the Advanced toggle
  * with plain explanations, next to the address block, growth and examples.
  */
-export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElement {
+export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps): ReactElement {
   const [advanced, setAdvanced] = useState(false);
+  const [text, setText] = useState('');
+  const [key, setKey] = useState<string>(() => (typeof window === 'undefined' ? '' : window.localStorage.getItem(KEY_STORE) ?? ''));
+  const [desc, setDesc] = useState<DescribeState>({ phase: 'idle' });
+  const saveKey = (v: string): void => {
+    setKey(v);
+    if (v.trim()) window.localStorage.setItem(KEY_STORE, v.trim());
+    else window.localStorage.removeItem(KEY_STORE);
+  };
+  const describe = async (): Promise<void> => {
+    if (text.trim().length < 5) {
+      setDesc({ phase: 'error', message: 'Write a few words about your network first.' });
+      return;
+    }
+    if (!key.trim()) {
+      setDesc({ phase: 'error', message: 'Paste your free Gemini API key first (aistudio.google.com). It stays in this browser only.' });
+      return;
+    }
+    setDesc({ phase: 'busy' });
+    try {
+      const answer = await askGemini(key.trim(), buildDescribePrompt(text), true);
+      const result = specToProject(extractJson(answer.text), value.baseBlock, value.name.trim() || 'My network');
+      if (!result) {
+        setDesc({ phase: 'error', message: 'The AI answer had no usable devices. Try again with numbers, for example "2 offices, 5 PCs and 1 printer each".' });
+        return;
+      }
+      const project = { ...result.project, name: value.name.trim() || result.project.name };
+      onChange(project);
+      onDescribe?.(project);
+      setDesc({ phase: 'done', summary: result.summary, notes: result.notes });
+    } catch (err) {
+      setDesc({ phase: 'error', message: err instanceof Error ? err.message : 'The AI did not answer. Try again.' });
+    }
+  };
   const [off, setOff] = useState<OfficesInput>(DEFAULT_OFFICES);
   const setOffN = (k: keyof OfficesInput, raw: string): void => setOff({ ...off, [k]: toQty(raw) });
   const lans = value.networks.filter((n) => n.type === 'LAN');
@@ -76,6 +122,35 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
       <section className="step" aria-label="Step 1: name">
         <h3><span className="step-num">1</span> Name your project</h3>
         <input className="name-input" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
+      </section>
+
+      <section className="step describe" aria-label="Describe your network">
+        <h3><span className="step-num">AI</span> Describe your network</h3>
+        <p className="hint">Write it in your own words, in any language. The AI only reads your description; the program builds the switches, routers, cables and IPs, so the result always opens in Packet Tracer.</p>
+        <textarea
+          className="describe-text"
+          aria-label="Describe your network"
+          rows={4}
+          placeholder="e.g. A house with 2 floors: 3 laptops, a printer, 2 cameras and Wi-Fi on each floor, plus internet"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        {!key ? (
+          <input className="describe-key" type="password" aria-label="Gemini API key" placeholder="Your free Gemini API key (stays in this browser)" onChange={(e) => saveKey(e.target.value)} />
+        ) : (
+          <p className="hint">Gemini key saved in this browser. <button type="button" className="link-btn" onClick={() => saveKey('')}>Forget it</button></p>
+        )}
+        <button type="button" className="chip add" onClick={() => void describe()} disabled={desc.phase === 'busy'}>
+          {desc.phase === 'busy' ? 'Reading your description...' : 'Build it from my description'}
+        </button>
+        {desc.phase === 'error' ? <p className="row-error" role="alert">{desc.message}</p> : null}
+        {desc.phase === 'done' ? (
+          <div className="describe-result" role="status">
+            <p className="hint">The AI understood this (an AI can be wrong, check the list):</p>
+            <ul>{desc.summary?.map((l, i) => <li key={i}>{l}</li>)}</ul>
+            {desc.notes?.map((n, i) => <p className="hint" key={i}>{n}</p>)}
+          </div>
+        ) : null}
       </section>
 
       <section className="step offices" aria-label="Quick start: offices">
