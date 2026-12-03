@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import type { DesignResult } from '../hooks/useDesign';
+import { getFullGraphExporter } from '../utils/canvasExport';
 
 type Kind = 'zip' | 'pdf' | 'png' | 'json' | 'cabling' | 'matrix';
 
@@ -51,7 +52,8 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
         await new Promise((r) => window.setTimeout(r, 400));
         const el = document.querySelector<HTMLElement>('[data-testid="topology-canvas"]');
         if (!el) throw new Error('The topology canvas is not on screen.');
-        ex.downloadBlob(await ex.exportPng(el), name('png'));
+        const full = getFullGraphExporter();
+        ex.downloadBlob(full ? await full(2) : await ex.exportPng(el), name('png'));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Export failed.');
