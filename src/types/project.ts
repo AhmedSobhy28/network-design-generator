@@ -58,6 +58,10 @@ export interface Project {
   growthPercent?: number;
   networks: NetworkInput[];
   devices: DeviceInput[];
+  /** Cables the user drew by hand on the drawing, by device name. */
+  manualLinks?: { a: string; b: string }[];
+  /** Where the user dragged devices on the drawing, by device name. */
+  positions?: Record<string, { x: number; y: number }>;
 }
 
 export type Cable =
@@ -97,6 +101,8 @@ export interface Link {
   kind: 'access' | 'uplink' | 'wan';
   /** Serial links: the device on the DCE end (needs clock rate) */
   dce?: string;
+  /** True for a cable the user drew by hand: it has no generated IP settings. */
+  manual?: boolean;
 }
 
 export interface Subnet {
