@@ -10,6 +10,7 @@ import { IpPlanTab } from '../components/tabs/IpPlanTab';
 import { MatrixTab } from '../components/tabs/MatrixTab';
 import { TopologyCanvas } from '../components/TopologyCanvas';
 import type { CanvasEdits } from '../components/TopologyCanvas';
+import { PingWhy } from '../components/PingWhy';
 import { Builder } from '../components/Builder';
 import { useDesign } from '../hooks/useDesign';
 import type { Project } from '../types/project';
@@ -150,6 +151,7 @@ export default function Home(): ReactElement {
               </div>
               <section className="tabpanel" key={tab}>
                 {tab === 'topology' && <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} />}
+                {tab === 'topology' && <PingWhy design={result.design} matrix={result.matrix} />}
                 {tab === 'ip' && <IpPlanTab design={result.design} />}
                 {tab === 'configs' && <ConfigsTab configs={result.configs} />}
                 {tab === 'matrix' && <MatrixTab rows={result.matrix} />}
