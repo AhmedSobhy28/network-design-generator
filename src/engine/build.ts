@@ -27,6 +27,8 @@ const PREFIX: Record<Category, string> = {
   printer: 'PRN',
   ipphone: 'PH',
   ap: 'AP',
+  camera: 'CAM',
+  sensor: 'SNS',
   other: 'DEV',
 };
 
@@ -35,7 +37,7 @@ const MAX_TOTAL = 1000;
 const DEFAULT_SWITCH = '2960-24TT';
 const DEFAULT_ISP = '2911';
 /** Fixed order in which static addresses are handed out inside a LAN. */
-const STATIC_ORDER: Category[] = ['server', 'printer', 'ap', 'ipphone', 'other'];
+const STATIC_ORDER: Category[] = ['server', 'printer', 'ap', 'camera', 'sensor', 'ipphone', 'other'];
 
 class BuildError extends Error {}
 
@@ -191,7 +193,7 @@ function inferRouterLans(
   // the design - takes the odd one out. End devices are grouped by type and filled into the
   // switches in order, a fair share each (2 per switch when the numbers allow), so the two
   // printers share one switch and the PCs share another.
-  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ipphone', 'ap', 'other'];
+  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ipphone', 'ap', 'camera', 'sensor', 'other'];
   endRows.sort((a, b) => ENDS.indexOf(a.category) - ENDS.indexOf(b.category));
   switchRows.forEach((sw, k) => {
     sw.networks = [lanIds[k % G]];
