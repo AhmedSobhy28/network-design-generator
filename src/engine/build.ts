@@ -39,6 +39,8 @@ const DEFAULT_ISP = '2911';
 /** Fixed order in which static addresses are handed out inside a LAN. */
 const STATIC_ORDER: Category[] = ['server', 'printer', 'ap', 'camera', 'sensor', 'ipphone', 'other'];
 
+import { applyManualLinks } from './manual';
+
 class BuildError extends Error {}
 
 export interface Inst {
@@ -305,7 +307,7 @@ function validate(project: Project): RowError[] {
 /** Whole pipeline step 1: validate, place devices, cable them, address them, route them. */
 export function buildDesign(project: Project): Design {
   try {
-    return build(project);
+    return applyManualLinks(build(project));
   } catch (err) {
     const text = err instanceof BuildError ? err.message : `Unexpected error: ${err instanceof Error ? err.message : String(err)}`;
     return emptyDesign(project, [{ level: 'error', text }]);
