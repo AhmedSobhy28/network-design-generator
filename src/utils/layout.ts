@@ -21,6 +21,7 @@ export interface GraphEdge {
   label: string;
   cable: string;
   kind: 'access' | 'uplink' | 'wan';
+  manual?: boolean;
 }
 
 /** Horizontal space between two leaf columns, vertical space between levels. */
@@ -69,6 +70,7 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
       label: `${short(l.from.port)} | ${short(l.to.port)}`,
       cable: l.cable,
       kind: l.kind,
+      manual: l.manual,
     });
   }
 
@@ -81,7 +83,8 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     return !!d && isGateway(d.category) && !(d.auto && id.startsWith('ISP'));
   };
   const nbrs = new Map<string, string[]>();
-  for (const e of edges) {
+  const manualIds = new Set(design.links.filter((l) => l.manual).map((l) => l.id));
+  for (const e of edges.filter((x) => !manualIds.has(x.id))) {
     nbrs.set(e.source, [...(nbrs.get(e.source) ?? []), e.target]);
     nbrs.set(e.target, [...(nbrs.get(e.target) ?? []), e.source]);
   }
@@ -200,6 +203,15 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     n.x = (xOf.get(n.id) ?? 0) - mid;
     const lv = level.get(n.id) ?? 0;
     n.y = lv < 0 ? 0 : rowY + lv * Y_GAP;
+  }
+  // devices the user dragged keep the place they were dropped on
+  const moved = design.project.positions ?? {};
+  for (const n of nodes) {
+    const p = moved[n.id];
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+      n.x = p.x;
+      n.y = p.y;
+    }
   }
   return { nodes, edges };
 }
