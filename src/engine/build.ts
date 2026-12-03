@@ -319,12 +319,18 @@ function build(project: Project): Design {
     const hubs: Inst[] = gwIsL3 && gw ? [gw, ...sw] : sw;
     let h = 0;
     for (const e of endpoints) {
-      while (h < hubs.length && freePorts(hubs[h]) === 0) h += 1;
-      // a hub with children keeps its last ports free for uplinks that are already taken
+      // Spread end devices over the hubs round-robin, so with two switches each PC sits under
+      // its own switch - the picture a student draws by hand in Packet Tracer.
+      let tries = 0;
+      while (tries < hubs.length && freePorts(hubs[h]) === 0) {
+        h = (h + 1) % hubs.length;
+        tries += 1;
+      }
       const hub = hubs[h];
-      if (!hub) throw new BuildError(`Could not find a free switch port for ${e.dev.name} in LAN "${lan.name}".`);
+      if (!hub || freePorts(hub) === 0) throw new BuildError(`Could not find a free switch port for ${e.dev.name} in LAN "${lan.name}".`);
       const ep = takePort(e, 'first');
       connect(e, ep, hub, takePort(hub, 'first'), lan.id, 'access');
+      h = (h + 1) % hubs.length;
     }
   }
 
