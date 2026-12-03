@@ -72,76 +72,113 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     });
   }
 
-  // spanning tree: BFS from the internet cloud (or the first gateway), children sorted by name
-  const parent = new Map<string, string>();
-  const level = new Map<string, number>();
-  const children = new Map<string, string[]>();
-  const adj = new Map<string, { id: string; kind: GraphEdge['kind'] }[]>();
-  for (const e of edges) {
-    adj.set(e.source, [...(adj.get(e.source) ?? []), { id: e.target, kind: e.kind }]);
-    adj.set(e.target, [...(adj.get(e.target) ?? []), { id: e.source, kind: e.kind }]);
-  }
-  const rankOf = (id: string): number => {
+  // Layout by role. Every gateway heads its own branch: a tidy tree of its switches and end
+  // devices hangs below it. Gateways share one row (the hub of the router links in the middle),
+  // and "top" nodes - the internet cloud and the meeting-point switch that joins routers - sit
+  // on a row above, centered over what they connect. No line then crosses another device.
+  const isGw = (id: string): boolean => {
     const d = byName.get(id);
-    if (!d) return 5;
-    if (d.auto && id.startsWith('ISP')) return 0;
-    if (isGateway(d.category)) return 1;
-    if (isEndDevice(d.category)) return 4;
-    return 3;
+    return !!d && isGateway(d.category) && !(d.auto && id.startsWith('ISP'));
   };
-  const roots = nodes
-    .map((n) => n.id)
-    .sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b));
-  for (const root of roots) {
-    if (level.has(root)) continue;
-    level.set(root, 0);
-    const q = [root];
+  const nbrs = new Map<string, string[]>();
+  for (const e of edges) {
+    nbrs.set(e.source, [...(nbrs.get(e.source) ?? []), e.target]);
+    nbrs.set(e.target, [...(nbrs.get(e.target) ?? []), e.source]);
+  }
+  const isTop = (id: string): boolean => {
+    const d = byName.get(id);
+    if (!d) return false;
+    if (d.auto && id.startsWith('ISP')) return true;
+    // an auto switch whose neighbours are all gateways is the routers' meeting point
+    const ns = nbrs.get(id) ?? [];
+    return d.auto === true && d.category === 'switch' && ns.length > 0 && ns.every(isGw);
+  };
+  const tops = nodes.map((n) => n.id).filter(isTop);
+  const gws = nodes.map((n) => n.id).filter(isGw);
+  const gwLinks = (id: string): number => (nbrs.get(id) ?? []).filter((x) => isGw(x) || isTop(x)).length;
+  const gwSorted = [...gws].sort((a, b) => gwLinks(b) - gwLinks(a) || a.localeCompare(b));
+  // hub first, then alternate right/left so the hub ends up in the middle of the row
+  const left: string[] = [];
+  const right: string[] = [];
+  gwSorted.slice(1).forEach((g, k) => (k % 2 === 0 ? right : left).push(g));
+  const row = [...left.reverse(), ...(gwSorted[0] ? [gwSorted[0]] : []), ...right];
+  const rest = nodes.map((n) => n.id).filter((id) => !isGw(id) && !isTop(id));
+  const seen = new Set<string>([...gws, ...tops]);
+  const children = new Map<string, string[]>();
+  const level = new Map<string, number>();
+  const grow = (rootId: string): void => {
+    level.set(rootId, 0);
+    const q = [rootId];
     while (q.length) {
       const cur = q.shift()!;
-      const nbs = (adj.get(cur) ?? [])
-        .map((x) => x.id)
-        .filter((id) => !level.has(id))
+      const nbs = (nbrs.get(cur) ?? [])
+        .filter((id) => !seen.has(id))
         .sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b));
       for (const nb of nbs) {
+        seen.add(nb);
         level.set(nb, (level.get(cur) ?? 0) + 1);
-        parent.set(nb, cur);
         children.set(cur, [...(children.get(cur) ?? []), nb]);
         q.push(nb);
       }
     }
+  };
+  function rankOf(id: string): number {
+    const d = byName.get(id);
+    if (!d) return 5;
+    if (isEndDevice(d.category)) return 4;
+    return 3;
   }
-
-  // tidy layout: leaves take consecutive columns; parents center over their children
+  const roots = [...row];
+  for (const g of row) grow(g);
+  // anything not under a gateway (a LAN with no router) becomes its own branch
+  for (const id of [...rest].sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b))) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    roots.push(id);
+    grow(id);
+  }
   const xOf = new Map<string, number>();
   let leaf = 0;
-  let cursor = 0; // x offset between disconnected trees
-  const place = (id: string, offset: number): number => {
+  const place = (id: string): number => {
     const kids = children.get(id) ?? [];
     let x: number;
     if (kids.length === 0) {
-      x = offset + leaf * X_GAP;
+      x = leaf * X_GAP;
       leaf += 1;
     } else {
-      const xs = kids.map((k) => place(k, offset));
+      const xs = kids.map((k) => place(k));
       x = (xs[0] + xs[xs.length - 1]) / 2;
     }
     xOf.set(id, x);
     return x;
   };
-  for (const root of roots) {
-    if (xOf.has(root)) continue;
-    leaf = 0;
-    place(root, cursor);
-    // re-center this tree so its root column count starts right after the previous tree
-    const xs = [...xOf.entries()].filter(([id]) => level.get(id) !== undefined).map(([, x]) => x);
-    cursor = Math.max(...xs) + X_GAP * 1.5;
+  for (const r of roots) {
+    place(r);
+    leaf += 0.5; // a little air between branches
   }
-  // center the whole drawing on x = 0
+  // a hub in the middle of a row of three or fewer routers stays in the row; tops go above
+  const hasTop = tops.length > 0;
+  const rowY = hasTop ? Y_GAP : 0;
+  for (const t of tops) {
+    const ns = (nbrs.get(t) ?? []).filter((x) => xOf.has(x));
+    const xs = ns.map((x) => xOf.get(x)!);
+    xOf.set(t, xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0);
+    level.set(t, -1);
+  }
+  // two top nodes (internet cloud and meeting-point switch) must not land on top of each other
+  const placedTops: number[] = [];
+  for (const t of tops) {
+    let x = xOf.get(t)!;
+    while (placedTops.some((px) => Math.abs(px - x) < 150)) x += X_GAP;
+    placedTops.push(x);
+    xOf.set(t, x);
+  }
   const all = [...xOf.values()];
   const mid = (Math.min(...all) + Math.max(...all)) / 2;
   for (const n of nodes) {
     n.x = (xOf.get(n.id) ?? 0) - mid;
-    n.y = (level.get(n.id) ?? 0) * Y_GAP;
+    const lv = level.get(n.id) ?? 0;
+    n.y = lv < 0 ? 0 : rowY + lv * Y_GAP;
   }
   return { nodes, edges };
 }
