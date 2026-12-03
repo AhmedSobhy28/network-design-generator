@@ -24,6 +24,11 @@ export interface NetworkInput {
   isolated?: boolean;
   /** WAN only: cable medium of the link. Default ethernet. */
   medium?: WanMedium;
+  /**
+   * LAN only: a meeting-point network that links routers when their ports cannot carry
+   * direct router-to-router cables. Auto-created; holds only routers and one auto switch.
+   */
+  core?: boolean;
 }
 
 /** A line in the "Add device" list: a category, a Packet Tracer model, a quantity and the networks it belongs to. */
