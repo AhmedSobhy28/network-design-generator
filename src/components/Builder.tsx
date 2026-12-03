@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { CATEGORIES, CATEGORY_LABELS, isGateway, modelsFor } from '../engine/catalog';
@@ -21,11 +22,14 @@ function toQty(raw: string): number {
 }
 
 /**
- * The user builds the network: a project name, the networks (LAN or WAN) and the devices
- * with a category, a Packet Tracer model, a quantity and the networks each one belongs to.
+ * Beginner-first guided builder: 1 name, 2 networks, 3 devices. Everything beyond the
+ * essentials (address block, growth, DHCP, isolation, serial links) sits behind the
+ * Advanced toggle with sensible defaults.
  */
 export function Builder({ value, onChange }: BuilderProps): ReactElement {
+  const [advanced, setAdvanced] = useState(false);
   const lans = value.networks.filter((n) => n.type === 'LAN');
+  const manyNets = value.networks.length > 1;
 
   const setNet = (id: string, patch: Partial<NetworkInput>): void =>
     onChange({ ...value, networks: value.networks.map((n) => (n.id === id ? { ...n, ...patch } : n)) });
@@ -63,31 +67,14 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
 
   return (
     <form className="builder panel" onSubmit={(e) => e.preventDefault()} aria-label="Network builder">
-      <h2>Your network</h2>
+      <section className="step" aria-label="Step 1: name">
+        <h3><span className="step-num">1</span> Name your project</h3>
+        <input className="name-input" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
+      </section>
 
-      <label className="field">
-        <span className="label">Project name</span>
-        <input value={value.name} placeholder="What are you building?" onChange={(e) => onChange({ ...value, name: e.target.value })} />
-      </label>
-      <div className="row2">
-        <label className="field">
-          <span className="label">Address block</span>
-          <input className="mono" value={value.baseBlock} onChange={(e) => onChange({ ...value, baseBlock: e.target.value })} />
-        </label>
-        <label className="field">
-          <span className="label">Growth room %</span>
-          <input type="number" min={0} max={200} value={value.growthPercent ?? 25} onChange={(e) => onChange({ ...value, growthPercent: toQty(e.target.value) })} />
-        </label>
-      </div>
-
-      <section className="group" aria-label="Networks">
-        <div className="group-head">
-          <h3>Networks <span className="count">{value.networks.length}</span></h3>
-          <div className="chips">
-            <button type="button" className="chip" onClick={() => addNet('LAN')}>+ LAN</button>
-            <button type="button" className="chip" onClick={() => addNet('WAN')}>+ WAN</button>
-          </div>
-        </div>
+      <section className="step" aria-label="Step 2: networks">
+        <h3><span className="step-num">2</span> Add your networks</h3>
+        <p className="hint">A LAN is the devices in one place. A WAN links two places. One LAN is enough to start.</p>
         {value.networks.map((n) => (
           <div className="item" key={n.id}>
             <div className="item-line">
@@ -98,31 +85,34 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
               </select>
               <button type="button" className="x" aria-label={`Remove ${n.name}`} onClick={() => removeNet(n.id)}>x</button>
             </div>
-            {n.type === 'LAN' ? (
+            {advanced && n.type === 'LAN' ? (
               <div className="item-opts">
                 <label className="toggle small"><input type="checkbox" checked={n.dhcp !== false} onChange={(e) => setNet(n.id, { dhcp: e.target.checked })} /><span>DHCP for PCs</span></label>
                 <label className="toggle small"><input type="checkbox" checked={n.isolated === true} onChange={(e) => setNet(n.id, { isolated: e.target.checked })} /><span>Isolated (internet only)</span></label>
               </div>
-            ) : (
+            ) : null}
+            {advanced && n.type === 'WAN' ? (
               <div className="item-opts">
-                <label className="inline">Link
+                <label className="inline">Cable
                   <select value={n.medium ?? 'ethernet'} onChange={(e) => setNet(n.id, { medium: e.target.value as 'ethernet' | 'serial' })}>
                     <option value="ethernet">Ethernet</option>
                     <option value="serial">Serial</option>
                   </select>
                 </label>
-                <span className="hint">One device on it = link to the internet.</span>
+                <span className="hint">One device on a WAN = link to the internet.</span>
               </div>
-            )}
+            ) : null}
           </div>
         ))}
+        <div className="chips">
+          <button type="button" className="chip" onClick={() => addNet('LAN')}>+ LAN</button>
+          <button type="button" className="chip" onClick={() => addNet('WAN')}>+ WAN</button>
+        </div>
       </section>
 
-      <section className="group" aria-label="Devices">
-        <div className="group-head">
-          <h3>Devices <span className="count">{value.devices.length}</span></h3>
-          <button type="button" className="chip" onClick={addDev}>+ Add device</button>
-        </div>
+      <section className="step" aria-label="Step 3: devices">
+        <h3><span className="step-num">3</span> Add devices</h3>
+        <p className="hint">Pick what it is, the Packet Tracer model and how many. Then press Draw my network.</p>
         {value.devices.map((d) => (
           <div className="item" key={d.id}>
             <div className="item-line">
@@ -135,45 +125,65 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
               <input aria-label="Quantity" className="qty" type="number" min={1} max={500} value={d.quantity} onChange={(e) => setDev(d.id, { quantity: toQty(e.target.value) })} />
               <button type="button" className="x" aria-label="Remove device" onClick={() => removeDev(d.id)}>x</button>
             </div>
-            <div className="item-opts">
-              {isGateway(d.category) ? (
-                <>
-                  <span className="hint">Networks:</span>
-                  {value.networks.map((n) => (
-                    <label key={n.id} className={d.networks.includes(n.id) ? 'pill on' : 'pill'}>
-                      <input type="checkbox" checked={d.networks.includes(n.id)} onChange={() => toggleNet(d, n.id)} />
-                      {n.name} <span className="dim">{n.type}</span>
-                    </label>
-                  ))}
-                </>
-              ) : (
+            {isGateway(d.category) && manyNets ? (
+              <div className="item-opts">
+                <span className="hint">Plugs into:</span>
+                {value.networks.map((n) => (
+                  <label key={n.id} className={d.networks.includes(n.id) ? 'pill on' : 'pill'}>
+                    <input type="checkbox" checked={d.networks.includes(n.id)} onChange={() => toggleNet(d, n.id)} />
+                    {n.name} <span className="dim">{n.type}</span>
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            {!isGateway(d.category) && lans.length > 1 ? (
+              <div className="item-opts">
                 <label className="inline">In network
                   <select aria-label="LAN" value={d.networks[0] ?? ''} onChange={(e) => setDev(d.id, { networks: [e.target.value] })}>
                     {d.networks[0] === undefined ? <option value="">Choose a LAN</option> : null}
                     {lans.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                   </select>
                 </label>
-              )}
-            </div>
+              </div>
+            ) : null}
           </div>
         ))}
+        <button type="button" className="chip add" onClick={addDev}>+ Add device</button>
       </section>
 
-      <div className="field">
-        <span className="label">Start from an example (optional)</span>
-        <div className="chips">
-          {EXAMPLES.map((e) => (
-            <button key={e.id} type="button" className="chip" onClick={() => onChange(e.project)}>{e.label}</button>
-          ))}
-          <button
-            type="button"
-            className="chip"
-            onClick={() => onChange({ name: '', baseBlock: '10.0.0.0/16', networks: [], devices: [] })}
-          >
-            Clear all
-          </button>
-        </div>
-      </div>
+      <label className="toggle advanced-toggle">
+        <input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} />
+        <span>Advanced options</span>
+      </label>
+      {advanced ? (
+        <section className="step advanced" aria-label="Advanced options">
+          <div className="row2">
+            <label className="field">
+              <span className="label">Address block</span>
+              <input className="mono" aria-label="Address block" value={value.baseBlock} onChange={(e) => onChange({ ...value, baseBlock: e.target.value })} />
+            </label>
+            <label className="field">
+              <span className="label">Growth room %</span>
+              <input type="number" aria-label="Growth room" min={0} max={200} value={value.growthPercent ?? 25} onChange={(e) => onChange({ ...value, growthPercent: toQty(e.target.value) })} />
+            </label>
+          </div>
+          <div className="field">
+            <span className="label">Start from an example</span>
+            <div className="chips">
+              {EXAMPLES.map((e) => (
+                <button key={e.id} type="button" className="chip" onClick={() => onChange(e.project)}>{e.label}</button>
+              ))}
+              <button
+                type="button"
+                className="chip"
+                onClick={() => onChange({ name: value.name, baseBlock: value.baseBlock, networks: [], devices: [] })}
+              >
+                Clear all
+              </button>
+            </div>
+          </div>
+        </section>
+      ) : null}
     </form>
   );
 }
