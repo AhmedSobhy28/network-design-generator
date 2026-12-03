@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
-import type { ConnectivityRow } from '../../generators/connectivity';
+import type { MatrixRow } from '../../generators/matrix';
 
-export function MatrixTab({ rows }: { rows: ConnectivityRow[] }): ReactElement {
+export function MatrixTab({ rows }: { rows: MatrixRow[] }): ReactElement {
   const [filter, setFilter] = useState<'all' | 'allowed' | 'denied'>('all');
   const shown = rows.filter((r) => filter === 'all' || (filter === 'allowed') === r.allowed);
   return (
@@ -18,13 +18,13 @@ export function MatrixTab({ rows }: { rows: ConnectivityRow[] }): ReactElement {
       </div>
       <table>
         <thead>
-          <tr><th>From</th><th>To</th><th>Result</th><th>Why</th><th>Ping from</th></tr>
+          <tr><th>From</th><th>To</th><th>Result</th><th>Why</th><th>Type in the PC's Command Prompt</th></tr>
         </thead>
         <tbody>
           {shown.map((r, i) => (
             <tr key={i}>
-              <td>{r.from}</td>
-              <td>{r.to}</td>
+              <td>{r.from} <span className="dim">({r.fromNetwork})</span></td>
+              <td>{r.to} <span className="dim">({r.toNetwork})</span></td>
               <td><span className={r.allowed ? 'tag ok' : 'tag bad'}>{r.allowed ? 'allowed' : 'denied'}</span></td>
               <td>{r.reason}</td>
               <td className="mono">{r.pingCommand}</td>
@@ -33,8 +33,8 @@ export function MatrixTab({ rows }: { rows: ConnectivityRow[] }): ReactElement {
         </tbody>
       </table>
       <p className="note">
-        This matrix is static analysis of the generated ACLs, not a simulation. ACLs are stateless, so a new flow
-        and its replies are judged separately.
+        This is a prediction from the generated design (gateways, WAN links, static routes and isolation lists), not
+        a simulation. The first ping may time out while ARP completes. Run it twice before judging.
       </p>
     </div>
   );
