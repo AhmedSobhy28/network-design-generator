@@ -162,3 +162,4 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 @media (prefers-reduced-motion: reduce) {
   .ndg-node-reveal, .ndg-node-reveal .dev-node, .ndg-edge-reveal.edge-draw .react-flow__edge-path, .ndg-edge-reveal.edge-fade, .edge-label.reveal { animation: none !important; opacity: 1 !important; stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 }
+.row-error { color: #F87171; font-size: 12px; margin: 6px 2px 0; }
