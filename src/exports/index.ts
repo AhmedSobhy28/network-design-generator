@@ -6,3 +6,4 @@ export { exportZip } from './zip';
 export { exportPdf } from './pdf';
 export { exportPng } from './png';
 export { downloadBlob, exportFilename } from './download';
+export { exportPkt, fetchLoader } from './pkt';
