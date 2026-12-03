@@ -40,7 +40,8 @@ input[type='checkbox'] { width: auto; accent-color: var(--primary); }
 .dev-ip { font-size: 10px; color: var(--primary); }
 .badge { background: var(--accent); color: #fff; border-radius: 999px; font-size: 10px; padding: 1px 6px; margin-left: 4px; }
 .react-flow__handle { opacity: 0; }
-.legend { position: absolute; right: 12px; top: 10px; list-style: none; margin: 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 11px; display: grid; gap: 4px; z-index: 5; }
+.canvas-stack { display: grid; gap: 8px; }
+.legend { position: static; list-style: none; margin: 0 2px; padding: 6px 8px; background: transparent; border: none; font-size: 11px; display: flex; flex-wrap: wrap; gap: 4px 14px; z-index: 5; }
 .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .react-flow__controls-button { background: var(--surface-2); color: var(--text); border-color: var(--border); fill: var(--text); }
 .table-wrap { overflow: auto; max-height: 640px; }
