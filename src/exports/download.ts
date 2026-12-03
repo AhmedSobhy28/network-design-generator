@@ -1,5 +1,5 @@
 import { saveAs } from 'file-saver';
-import type { NetworkDesign } from '../types/network';
+import type { Design } from '../types/project';
 
 /**
  * Trigger a browser download of a blob under the given filename.
@@ -12,8 +12,8 @@ export function downloadBlob(blob: Blob, filename: string): void {
  * Build a filename like 'network-design-clinic-2026-12-03.zip' from the
  * design purpose (sanitised) and a date string.
  */
-export function exportFilename(design: NetworkDesign, date: string, ext: string): string {
-  const slug = design.requirements.purpose
+export function exportFilename(design: Design, date: string, ext: string): string {
+  const slug = design.project.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
