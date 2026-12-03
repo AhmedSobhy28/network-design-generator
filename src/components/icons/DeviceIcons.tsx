@@ -27,16 +27,16 @@ const KIND_LABELS: Record<DeviceKind, string> = {
   cloud: 'Internet',
 };
 const KIND_COLORS: Record<DeviceKind, string> = {
-  router: '#38BDF8',
-  switch: '#2DD4BF',
-  l3switch: '#2DD4BF',
-  firewall: '#FF6B8B',
-  server: '#A78BFA',
-  pc: '#FB923C',
-  laptop: '#FBBF24',
-  printer: '#8493B0',
-  ap: '#34D399',
-  cloud: '#94A3B8',
+  router: '#2FA8BC',
+  switch: '#2FA8BC',
+  l3switch: '#2FA8BC',
+  firewall: '#D96C4A',
+  server: '#5E6B85',
+  pc: '#5E6B85',
+  laptop: '#5E6B85',
+  printer: '#5E6B85',
+  ap: '#5E6B85',
+  cloud: '#8FA3C0',
 };
 export interface DeviceIconProps {
   kind: DeviceKind;
@@ -44,146 +44,173 @@ export interface DeviceIconProps {
   color?: string;
 }
 
-const SW = 2.4;
-function P({ d, c, w = SW }: { d: string; c: string; w?: number }): ReactElement {
-  return <path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
-}
-function Dot({ x, y, c }: { x: number; y: number; c: string }): ReactElement {
-  return <circle cx={x} cy={y} r="1.8" fill={c} stroke="none" />;
-}
-function Rect({ x, y, w, h, c, r = 2.5 }: { x: number; y: number; w: number; h: number; c: string; r?: number }): ReactElement {
-  return <rect x={x} y={y} width={w} height={h} rx={r} fill="none" stroke={c} strokeWidth={SW} />;
-}
+/*
+ * Icons drawn in the spirit of Packet Tracer (isometric teal gear, blue PC screens) but
+ * original artwork: no Cisco assets are copied. Shapes use a light top face, a darker
+ * side face and a white glyph, the same visual recipe PT uses, so the drawing reads
+ * familiar to a PT student while staying our own.
+ */
 
-/** Packet Tracer router: circle with two arrows in from the top corners, two arrows out at the bottom corners. */
+const EDGE = '#123B45';
+
+/** PT router: a low cylinder ("puck") with four diagonal arrows on the top face. */
 function RouterIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <circle cx="32" cy="32" r="21" fill="none" stroke={c} strokeWidth={SW} />
-      {/* arrows coming in from top */}
-      <P d="M18 18 L27 27 M27 27 L19 27 M27 27 L27 19" c={c} />
-      <P d="M46 18 L37 27 M37 27 L45 27 M37 27 L37 19" c={c} />
-      {/* arrows going out at bottom */}
-      <P d="M27 37 L18 46 M18 46 L26 46 M18 46 L18 38" c={c} />
-      <P d="M37 37 L46 46 M46 46 L38 46 M46 46 L46 38" c={c} />
+      <path d="M9 27 v11 a23 8.5 0 0 0 46 0 v-11 a23 8.5 0 0 0 -46 0 Z" fill="#1B7F93" stroke={EDGE} strokeWidth="1.4" />
+      <ellipse cx="32" cy="27" rx="23" ry="8.5" fill={c} stroke={EDGE} strokeWidth="1.4" />
+      {/* four arrows on the top face: two point in from the top corners, two out at the bottom corners */}
+      <g stroke="#EAFBFD" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <path d="M20 21.5 L26 24.5 M26 24.5 L21.5 24.8 M26 24.5 L25.4 20.2" />
+        <path d="M44 21.5 L38 24.5 M38 24.5 L42.5 24.8 M38 24.5 L38.6 20.2" />
+        <path d="M26 29.5 L20 32.5 M20 32.5 L24.5 32.8 M20 32.5 L20.6 28.2" />
+        <path d="M38 29.5 L44 32.5 M44 32.5 L39.5 32.8 M44 32.5 L43.4 28.2" />
+      </g>
     </>
   );
 }
 
-/** Packet Tracer switch: flat box, two arrows left-to-right on top, two arrows right-to-left underneath. */
+/** PT switch: a flat isometric slab with two arrows on the top face. */
 function SwitchIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <Rect x={8} y={25} w={48} h={14} c={c} />
-      {/* forward arrows above */}
-      <P d="M16 21 L30 21 M30 21 L26 17 M30 21 L26 25" c={c} />
-      <P d="M32 21 L46 21 M46 21 L42 17 M46 21 L42 25" c={c} />
-      {/* reverse arrows below */}
-      <P d="M46 43 L32 43 M32 43 L36 39 M32 43 L36 47" c={c} />
-      <P d="M30 43 L16 43 M16 43 L20 39 M16 43 L20 47" c={c} />
-      <Dot x={14} y={32} c={c} />
-      <Dot x={22} y={32} c={c} />
-      <Dot x={30} y={32} c={c} />
-      <Dot x={38} y={32} c={c} />
-      <Dot x={46} y={32} c={c} />
+      {/* left side face */}
+      <path d="M8 26 L30 34 L30 42 L8 34 Z" fill="#1B7F93" stroke={EDGE} strokeWidth="1.3" strokeLinejoin="round" />
+      {/* right side face */}
+      <path d="M30 34 L56 27 L56 35 L30 42 Z" fill="#166A7B" stroke={EDGE} strokeWidth="1.3" strokeLinejoin="round" />
+      {/* top face */}
+      <path d="M8 26 L34 19 L56 27 L30 34 Z" fill={c} stroke={EDGE} strokeWidth="1.3" strokeLinejoin="round" />
+      {/* arrows on the top face: one each way, as on the PT switch */}
+      <g stroke="#EAFBFD" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <path d="M18 27.5 L36 23.5 M36 23.5 L31.5 22.3 M36 23.5 L33.5 25.8" />
+        <path d="M46 29.5 L28 33 M28 33 L32.5 34.3 M28 33 L30.6 30.8" />
+      </g>
+      {/* port LEDs on the left side face */}
+      <g fill="#BDEEF5">
+        <circle cx="14" cy="31.6" r="1.1" />
+        <circle cx="18.5" cy="33.2" r="1.1" />
+        <circle cx="23" cy="34.8" r="1.1" />
+      </g>
     </>
   );
 }
 
-/** L3 switch: the switch plus a small router badge top-right. */
+/** L3 switch: the PT slab plus a small router puck badge above it. */
 function L3SwitchIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <SwitchIcon c={c} />
-      <circle cx="50" cy="14" r="10" fill="#0F172A" stroke={c} strokeWidth={SW} />
-      <P d="M45 12 L48 15 M48 15 L45 15 M48 15 L48 12" c={c} w={1.8} />
-      <P d="M52 16 L55 13 M55 13 L52 13 M55 13 L55 16" c={c} w={1.8} />
+      <g transform="translate(-3 6) scale(0.92)">
+        <SwitchIcon c={c} />
+      </g>
+      <g transform="translate(31 -3) scale(0.52)">
+        <path d="M9 27 v11 a23 8.5 0 0 0 46 0 v-11 a23 8.5 0 0 0 -46 0 Z" fill="#1B7F93" stroke={EDGE} strokeWidth="2.4" />
+        <ellipse cx="32" cy="27" rx="23" ry="8.5" fill={c} stroke={EDGE} strokeWidth="2.4" />
+      </g>
     </>
   );
 }
 
-/** Firewall: brick wall with a flame over it. */
+/** Firewall: the same isometric appliance slab in a warm hue, with a small shield on top. */
 function FirewallIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <P d="M32 6 C36 11 39 14 39 18 C39 21 37 24 34 24 C33 24 32 23 32 21 C32 23 31 24 30 24 C27 24 25 21 25 18 C25 14 28 11 32 6 Z" c={c} />
-      <Rect x={10} y={27} w={44} h={27} c={c} r={3} />
-      <P d="M10 36 L54 36 M10 45 L54 45" c={c} />
-      <P d="M21 27 L21 36 M37 27 L37 36 M29 36 L29 45 M45 36 L45 45 M21 45 L21 54 M37 45 L37 54" c={c} />
+      <path d="M8 30 L30 38 L30 46 L8 38 Z" fill="#A34A2E" stroke="#5A2413" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M30 38 L56 31 L56 39 L30 46 Z" fill="#8A3C24" stroke="#5A2413" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M8 30 L34 23 L56 31 L30 38 Z" fill={c} stroke="#5A2413" strokeWidth="1.3" strokeLinejoin="round" />
+      {/* shield */}
+      <path d="M32 8 L40 11.5 V18 C40 23 36.5 26 32 27.5 C27.5 26 24 23 24 18 V11.5 Z" fill="#F0B9A5" stroke="#5A2413" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M28.5 17.5 L31 20 L36 14.5" fill="none" stroke="#8A3C24" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </>
   );
 }
 
-/** Server tower with drive bays. */
+/** Server tower: isometric upright chassis with drive bays. */
 function ServerIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <Rect x={20} y={6} w={24} h={52} c={c} r={3} />
-      <P d="M20 18 L44 18 M20 30 L44 30 M20 42 L44 42" c={c} />
-      <Dot x={25} y={12} c={c} />
-      <Dot x={25} y={24} c={c} />
-      <Dot x={25} y={36} c={c} />
-      <P d="M30 12 L39 12 M30 24 L39 24 M30 36 L39 36 M26 50 L38 50" c={c} />
+      <path d="M22 12 L40 8 L40 46 L22 50 Z" fill={c} stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M40 8 L46 12 L46 50 L40 46 Z" fill="#424C61" stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M22 12 L28 16 L46 12 L40 8 Z" fill="#75829E" stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <g stroke="#2A3242" strokeWidth="1.3">
+        <path d="M22 21 L40 17 M22 30 L40 26 M22 39 L40 35" />
+      </g>
+      <circle cx="26" cy="16" r="1.3" fill="#7CF5C8" />
+      <circle cx="26" cy="25" r="1.3" fill="#7CF5C8" />
+      <circle cx="26" cy="34" r="1.3" fill="#FFD166" />
+      <path d="M25 44.5 L34 42.8" stroke="#2A3242" strokeWidth="1.6" strokeLinecap="round" />
     </>
   );
 }
 
-/** Desktop PC: monitor with stand plus a small tower. */
+/** PC-PT: a monitor with a blue screen on a stand, keyboard slab in front. */
 function PcIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <Rect x={5} y={12} w={35} h={25} c={c} r={2.5} />
-      <P d="M22.5 37 L22.5 44 M16 44 L29 44" c={c} />
-      <P d="M11 20 L32 20 M11 26 L26 26" c={c} w={1.8} />
-      <Rect x={46} y={18} w={13} h={34} c={c} r={2.5} />
-      <Dot x={52.5} y={24} c={c} />
-      <P d="M49 31 L56 31 M49 37 L56 37 M49 43 L56 43" c={c} w={1.8} />
+      <rect x="15" y="10" width="34" height="25" rx="2.5" fill={c} stroke="#2A3242" strokeWidth="1.5" />
+      <rect x="18" y="13" width="28" height="18" rx="1" fill="#8FC3EE" />
+      <path d="M21 17 L41 17 M21 21 L36 21" stroke="#5B93C9" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M30 35 h4 v4 h-4 Z" fill="#424C61" stroke="#2A3242" strokeWidth="1.2" />
+      <rect x="24" y="39" width="16" height="3.4" rx="1.4" fill="#424C61" stroke="#2A3242" strokeWidth="1.2" />
+      {/* keyboard */}
+      <path d="M14 52 L50 52 L44 46 L20 46 Z" fill="#75829E" stroke="#2A3242" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M23 48.6 L41 48.6" stroke="#2A3242" strokeWidth="1.1" strokeLinecap="round" strokeDasharray="2.4 2.2" />
     </>
   );
 }
 
-/** Printer with paper in and out. */
-function PrinterIcon({ c }: { c: string }): ReactNode {
-  return (
-    <>
-      <Rect x={21} y={6} w={22} h={13} c={c} r={2} />
-      <P d="M26 10.5 L38 10.5 M26 14.5 L38 14.5" c={c} w={1.8} />
-      <Rect x={11} y={21} w={42} h={20} c={c} r={3} />
-      <Dot x={46} y={27} c={c} />
-      <Rect x={19} y={41} w={26} h={14} c={c} r={2} />
-      <P d="M24 46 L40 46 M24 50.5 L34 50.5" c={c} w={1.8} />
-    </>
-  );
-}
-
-/** Open laptop. */
+/** Laptop-PT: open lid with blue screen, base slab. */
 function LaptopIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <Rect x={14} y={12} w={36} h={26} c={c} r={2.5} />
-      <P d="M6 50 L58 50 L51 42 L13 42 Z" c={c} />
-      <P d="M20 20 L40 20 M20 26 L33 26" c={c} w={1.8} />
+      <path d="M20 12 L46 12 L46 36 L20 36 Z" fill={c} stroke="#2A3242" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="23" y="15" width="20" height="17" rx="1" fill="#8FC3EE" />
+      <path d="M12 48 L54 48 L46 36 L20 36 Z" fill="#75829E" stroke="#2A3242" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M26 41 L40 41" stroke="#2A3242" strokeWidth="1.1" strokeLinecap="round" strokeDasharray="2.4 2.2" />
     </>
   );
 }
 
-/** Access point: box with antenna waves. */
+/** Printer-PT: body with paper in the top tray. */
+function PrinterIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <path d="M24 8 L40 8 L40 20 L24 20 Z" fill="#C7D2E8" stroke="#2A3242" strokeWidth="1.3" />
+      <path d="M27 12 L37 12 M27 15.5 L37 15.5" stroke="#8493B0" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M16 24 L48 24 L52 30 L52 42 L12 42 L12 30 Z" fill={c} stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <rect x="20" y="42" width="24" height="9" rx="1.5" fill="#C7D2E8" stroke="#2A3242" strokeWidth="1.3" />
+      <path d="M24 45.5 L40 45.5 M24 48 L35 48" stroke="#8493B0" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="46" cy="33" r="1.4" fill="#7CF5C8" />
+    </>
+  );
+}
+
+/** AP-PT: a small box with an antenna and signal arcs. */
 function ApIcon({ c }: { c: string }): ReactNode {
   return (
     <>
-      <Rect x={13} y={39} w={38} h={13} c={c} r={3} />
-      <Dot x={20} y={45.5} c={c} />
-      <P d="M32 39 L32 34" c={c} />
-      <P d="M25 30 C28 26 36 26 39 30" c={c} />
-      <P d="M19 24 C25 16 39 16 45 24" c={c} />
-      <P d="M28 45.5 L46 45.5" c={c} w={1.8} />
+      <path d="M20 38 L44 38 L48 42 L48 50 L16 50 L16 42 Z" fill={c} stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M32 38 L32 24" stroke="#2A3242" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="32" cy="22" r="2" fill="#7CF5C8" stroke="#2A3242" strokeWidth="1.2" />
+      <g stroke="#7DD3FC" strokeWidth="1.8" strokeLinecap="round" fill="none">
+        <path d="M25 17 C28 13.5 36 13.5 39 17" />
+        <path d="M21 12 C26 6.5 38 6.5 43 12" />
+      </g>
+      <circle cx="21" cy="45" r="1.3" fill="#7CF5C8" />
     </>
   );
 }
 
 /** Internet cloud. */
 function CloudIcon({ c }: { c: string }): ReactNode {
-  return <P d="M19 47 C8 47 7 33 17 31 C17 19 34 15 40 27 C53 24 58 44 45 47 Z" c={c} />;
+  return (
+    <path
+      d="M20 46 C11 46 9.5 35 17.5 32.5 C18 22 32 18 38.5 26.5 C49 23.5 54 40 43.5 44.5 Z"
+      fill={c}
+      stroke="#3D4A63"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+  );
 }
 
 function renderKind(kind: DeviceKind, c: string): ReactNode {
@@ -211,11 +238,10 @@ function renderKind(kind: DeviceKind, c: string): ReactNode {
   }
 }
 
-export function DeviceIcon({ kind, size = 56, color }: DeviceIconProps): ReactElement {
+export function DeviceIcon({ kind, size = 64, color }: DeviceIconProps): ReactElement {
   const accent = color ?? KIND_COLORS[kind];
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={KIND_LABELS[kind]} fill="none" stroke={accent} strokeWidth={SW} strokeLinecap="round" strokeLinejoin="round">
-      <rect x="1" y="1" width="62" height="62" rx="12" fill="#0F172A" stroke="none" />
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={KIND_LABELS[kind]} fill="none">
       {renderKind(kind, accent)}
     </svg>
   );
