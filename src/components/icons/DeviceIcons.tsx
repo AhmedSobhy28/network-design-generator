@@ -15,6 +15,8 @@ export const DEVICE_KINDS: readonly DeviceKind[] = [
   'ap',
   'camera',
   'sensor',
+  'smartphone',
+  'tablet',
   'other',
   'cloud',
 ] as const;
@@ -31,6 +33,8 @@ const KIND_LABELS: Record<DeviceKind, string> = {
   ap: 'Access point',
   camera: 'IP camera',
   sensor: 'Smart sensor',
+  smartphone: 'Smartphone',
+  tablet: 'Tablet',
   other: 'End device',
   cloud: 'Internet',
 };
@@ -47,6 +51,8 @@ const KIND_COLORS: Record<DeviceKind, string> = {
   ap: '#5E6B85',
   camera: '#5E6B85',
   sensor: '#5E6B85',
+  smartphone: '#5E6B85',
+  tablet: '#5E6B85',
   other: '#5E6B85',
   cloud: '#8FA3C0',
 };
@@ -273,6 +279,29 @@ function SensorIcon({ c }: { c: string }): ReactNode {
   );
 }
 
+function SmartphoneIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <rect x="22" y="12" width="20" height="40" rx="4" fill="#2A3242" stroke={c} strokeWidth="1.6" />
+      <rect x="25" y="17" width="14" height="26" rx="1.5" fill="#1B2A44" stroke="#75829E" strokeWidth="1" />
+      <circle cx="32" cy="47.5" r="1.8" fill="#B9C4DA" />
+      <path d="M46 22 Q50 26 46 30" stroke="#7CF5C8" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+      <path d="M50 18 Q56 26 50 34" stroke="#7CF5C8" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+    </>
+  );
+}
+
+function TabletIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <rect x="12" y="14" width="40" height="34" rx="4" fill="#2A3242" stroke={c} strokeWidth="1.6" />
+      <rect x="16" y="18" width="32" height="26" rx="1.5" fill="#1B2A44" stroke="#75829E" strokeWidth="1" />
+      <circle cx="32" cy="46.2" r="1.2" fill="#B9C4DA" />
+      <path d="M54 22 Q58 28 54 34" stroke="#7CF5C8" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+    </>
+  );
+}
+
 /** Internet cloud. */
 function CloudIcon({ c }: { c: string }): ReactNode {
   return (
@@ -312,6 +341,10 @@ function renderKind(kind: DeviceKind, c: string): ReactNode {
       return <CameraIcon c={c} />;
     case 'sensor':
       return <SensorIcon c={c} />;
+    case 'smartphone':
+      return <SmartphoneIcon c={c} />;
+    case 'tablet':
+      return <TabletIcon c={c} />;
     case 'other':
       return <OtherIcon c={c} />;
     case 'cloud':
