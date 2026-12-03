@@ -38,7 +38,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
   const addNet = (type: 'LAN' | 'WAN'): void => {
     const id = nextId('n', value.networks.map((n) => n.id));
     const count = value.networks.filter((n) => n.type === type).length + 1;
-    const net: NetworkInput = type === 'LAN' ? { id, name: `LAN ${count}`, type, dhcp: true } : { id, name: `WAN ${count}`, type, medium: 'ethernet' };
+    const net: NetworkInput = type === 'LAN' ? { id, name: `LAN ${count}`, type, dhcp: false } : { id, name: `WAN ${count}`, type, medium: 'ethernet' };
     onChange({ ...value, networks: [...value.networks, net] });
   };
   const removeNet = (id: string): void =>
@@ -129,7 +129,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
               <div className="item" key={n.id}>
                 <div className="item-line">
                   <input aria-label="Network name" value={n.name} onChange={(e) => setNet(n.id, { name: e.target.value })} />
-                  <select aria-label="Network type" value={n.type} onChange={() => setNet(n.id, n.type === 'LAN' ? { type: 'WAN', medium: 'ethernet' } : { type: 'LAN', dhcp: true })}>
+                  <select aria-label="Network type" value={n.type} onChange={() => setNet(n.id, n.type === 'LAN' ? { type: 'WAN', medium: 'ethernet' } : { type: 'LAN', dhcp: false })}>
                     <option value="LAN">LAN</option>
                     <option value="WAN">WAN</option>
                   </select>
@@ -137,7 +137,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
                 </div>
                 {n.type === 'LAN' ? (
                   <div className="item-opts">
-                    <label className="toggle small"><input type="checkbox" checked={n.dhcp !== false} onChange={(e) => setNet(n.id, { dhcp: e.target.checked })} /><span>DHCP for PCs</span></label>
+                    <label className="toggle small"><input type="checkbox" checked={n.dhcp === true} onChange={(e) => setNet(n.id, { dhcp: e.target.checked })} /><span>DHCP for PCs (off: fixed IPs from the plan)</span></label>
                     <label className="toggle small"><input type="checkbox" checked={n.isolated === true} onChange={(e) => setNet(n.id, { isolated: e.target.checked })} /><span>Isolated (internet only)</span></label>
                   </div>
                 ) : (
@@ -187,4 +187,4 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
       ) : null}
     </form>
   );
-          }
+}
