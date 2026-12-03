@@ -19,6 +19,7 @@ import '@xyflow/react/dist/style.css';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { isEndDevice } from '../engine/catalog';
 import { checkLink } from '../engine/manual';
 import type { Design } from '../types/project';
 import { setFullGraphExporter } from '../utils/canvasExport';
@@ -150,6 +151,8 @@ function prefersReducedMotion(): boolean {
 }
 
 export interface CanvasEdits {
+  /** Returns null when the device was moved, or the reason it was refused. */
+  onMoveDevice: (name: string, lanId: string) => string | null;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
@@ -277,7 +280,26 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         key={`${flow.nodes.map((d) => d.id).join('|')}:${revealKey}:${replayNonce}:${animate ? 'anim' : 'still'}`}
         nodes={rfNodes}
         onNodesChange={onNodesChange}
-        onNodeDragStop={(_e, _n, dragged) => edits?.onMove(Object.fromEntries(dragged.map((d) => [d.id, { x: Math.round(d.position.x), y: Math.round(d.position.y) }])))}
+        onNodeDragStop={(e, _n, dragged) => {
+          if (edits && dragged.length === 1) {
+            const me = dragged[0];
+            const mine = design.devices.find((d) => d.name === me.id);
+            const pt = 'changedTouches' in e ? e.changedTouches[0] : e;
+            const under = document
+              .elementsFromPoint(pt.clientX, pt.clientY)
+              .map((x) => x.closest('.react-flow__node'))
+              .find((x): x is Element => x !== null && x.getAttribute('data-id') !== me.id);
+            const other = design.devices.find((d) => d.name === under?.getAttribute('data-id'));
+            if (mine && other && isEndDevice(mine.category) && !mine.auto && (other.category === 'switch' || isEndDevice(other.category)) && other.networkIds[0] && other.networkIds[0] !== mine.networkIds[0] && design.networks.some((n) => n.id === other.networkIds[0] && n.type === 'LAN')) {
+              const why = edits.onMoveDevice(mine.name, other.networkIds[0]);
+              const lan = design.networks.find((n) => n.id === other.networkIds[0])?.name ?? '';
+              setNote(why ? { kind: 'warn', text: `Not moved. ${why}` } : { kind: 'ok', text: `${mine.name} moved to ${lan}.` });
+              if (why) edits.onMove({ [me.id]: { x: Math.round(me.position.x), y: Math.round(me.position.y) } });
+              return;
+            }
+          }
+          edits?.onMove(Object.fromEntries(dragged.map((d) => [d.id, { x: Math.round(d.position.x), y: Math.round(d.position.y) }])))
+        }}
         onConnectEnd={onConnectEnd as never}
         onEdgesDelete={(del) => {
           const by = new Map(design.links.map((l) => [l.id, l]));
