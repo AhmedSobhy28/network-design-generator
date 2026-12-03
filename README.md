@@ -1,42 +1,45 @@
 # Network Design Generator
 
-Enter how many devices you have and what the network is for. The app builds the design in front of you: topology, VLANs, a VLSM IP plan, Cisco IOS configs with a line-by-line explanation, a ping (connectivity) matrix, a cabling table, recommended hardware, and exports.
+Name your project, say how many networks you want, add your devices, press **Draw my network**. The app draws the topology and gives you the cables, the IP plan, Cisco IOS configs, ping tests and a shopping list for Packet Tracer.
 
 **Live app:** https://ahmedsobhy28.github.io/network-design-generator/
 
-The logic is a rule-based engine in TypeScript. No AI decides the design at run time, so the same input always gives the same output.
+The logic is a rule-based engine in TypeScript. No AI decides anything at run time, so the same input always gives the same output. Everything runs in your browser; nothing is sent anywhere.
 
-## What it does
-- Presets (small office, clinic, school) and purposes: office, school, cafe, clinic
-- Departments, printers, servers, guest Wi-Fi, redundancy, and your own base block
-- Automatic VLANs (departments 10, 20, 30..., SERVERS 100, PRINTERS 110, GUEST 200, MGMT 99) and a VLSM plan with 30% growth
-- Two designs: router on a stick (small) or a layer 3 core switch with SVIs (larger, or with a firewall or redundancy); clinics and schools get an inline firewall
-- Interactive topology (React Flow) with Packet Tracer style device icons, drawn as our own SVGs
-- Per-device Cisco IOS configs with a reason for every line (VLANs, trunks, DHCP, ACLs, NAT, routing, SSH)
-- Ping matrix generated from the same ACL rules as the configs
-- Cabling table, recommended hardware with reasons
-- Export: ZIP (configs, JSON, CSVs, README), PDF report, PNG of the topology, JSON, CSV
+## How it works
+1. Give the project a name.
+2. Say how many networks. Rule: each switch with its end devices is one network, and each router counts as one more. So networks = switches + routers.
+3. Add devices (router, switch, PC, IP phone, printer, server, and so on) with the Packet Tracer model and the quantity.
+4. Press Draw. Cables, IPs and configs are made for you. You can drag devices, draw extra cables by hand, and undo or redo.
+
+## What you get
+- **Drawing**: a tree (internet or core router on top, then routers, switches, end devices) with port names on the cables. With 5 or more routers the routers form a tree.
+- **Cables**: the full cable list with ports and cable type.
+- **IP addresses**: VLSM plan with 25% growth room per LAN and /30 links between routers.
+- **Configs**: per-device Cisco IOS configs with a reason for each line, plus an optional Arabic explanation. Every password is a `CHANGE_ME` placeholder and the app warns about it.
+- **Ping tests**: which pings should work and why, from the ACL and routing rules.
+- **Devices to buy**: the Packet Tracer model for each device and its port use.
+- **Download**: ZIP, PDF (with the drawing), PNG of the whole drawing, PKT (beta), JSON, cabling CSV and matrix CSV.
 
 ## Limits (read these)
-- Configs are templates. They are checked by unit tests and by reading, not by running them in Packet Tracer, GNS3 or CML. Verify before real use.
-- The ping matrix is static analysis of the ACLs, not a simulation.
-- Port names are generic (Gi0/0, Gi1/0/1). Map them to the interfaces of the model you buy.
-- Some hardware throughput figures are marked unverified in the app because no official datasheet was read for them.
+- Configs are templates. They are checked by unit tests and by reading, not by running them in real Packet Tracer, GNS3 or CML. Verify before real use.
+- The PKT export is a beta and is not tested on every model.
+- The ping tests are static analysis, not a simulation.
+- Phones and tablets may be missing or approximate in the model catalog. The Arabic explanations are not reviewed.
 
 ## Develop
 ```
-npm install
+npm ci
 npm run dev
 npm test        # unit tests (engine, generators, exports, layout)
 npm run lint
 npm run build
 ```
 
-Layout: `src/engine` (sizing, VLSM, topology, hardware, design), `src/generators` (IOS, matrix, cabling), `src/components`, `src/pages`, `src/hooks`, `src/exports`, `src/utils`, `tests/`, `docs/`.
+Layout: `src/engine` (sizing, VLSM, topology, hardware, design), `src/generators` (IOS, matrix, cabling), `src/components`, `src/pages`, `src/hooks`, `src/exports`, `src/utils`, `tests/`, `docs/`, `public/pkt` (Packet Tracer model data made by `scripts/gen-pkt-data.py`).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CONTRACT.md](docs/CONTRACT.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## How it was built
-Different AI tools wrote different modules from a shared contract, then reviewed each other's work: ChatGPT (IPv4, sizing, VLSM), Gemini (topology, design), Claude (IOS configs, matrix, cabling), Perplexity (hardware), Muse (device icons), Bolt (exports). Integration, the UI, fixes and tests were done by the project owner's assistant. Every module has unit tests.
+Fonts (Inter, Space Grotesk, JetBrains Mono) are bundled with the app, so no request goes to Google Fonts. The page has a Content-Security-Policy that only allows its own files.
 
 License: MIT
