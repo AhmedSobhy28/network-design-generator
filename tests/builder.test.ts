@@ -540,7 +540,9 @@ describe('office example (departments behind one layer 3 core)', () => {
     const mls = t.find((c) => c.hostname === 'MLS1')!.lines.map((l) => l.cmd).join('\n');
     expect(mls).toContain('ip routing');
     for (const v of [10, 20, 30, 40, 50, 60]) expect(mls).toContain(`interface Vlan${v}`);
-    expect(mls.match(/ip dhcp pool/g)?.length).toBe(5); // every department except the static server room
+    expect(mls.match(/ip dhcp pool/g)?.length ?? 0).toBe(0); // static addressing is the default; no DHCP pools
+    expect(d.addresses.filter((a) => a.mode === 'dhcp')).toHaveLength(0);
+    expect(d.addresses.filter((a) => a.device.startsWith('PC')).every((a) => a.mode === 'static' && a.ip !== '')).toBe(true);
     expect(mls).toContain('no switchport');
     const r1 = t.find((c) => c.hostname === 'R1')!.lines.map((l) => l.cmd).join('\n');
     expect(r1).toContain('ip nat outside');
