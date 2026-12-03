@@ -45,7 +45,7 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
       </div>
       <div className="dev-model">{d.model}</div>
       <Handle type="source" position={Position.Bottom} style={center} isConnectable={false} />
-      <Handle type="source" id="plug" position={Position.Bottom} className="plug" style={{ top: ICON + 2, left: '50%', bottom: 'auto', transform: 'translate(-50%, 0)' }} title="Drag from here onto another device to add a cable" />
+      <Handle type="source" id="plug" position={Position.Bottom} className="plug" style={{ top: ICON / 2, left: 'calc(50% + 42px)', bottom: 'auto', transform: 'translate(-50%, -50%)' }} title="Drag from here onto another device to add a cable" />
     </div>
   );
 }
