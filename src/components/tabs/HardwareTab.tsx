@@ -1,38 +1,44 @@
 import type { ReactElement } from 'react';
 
+import { CATALOG } from '../../engine/catalog';
+import type { Design } from '../../types/project';
 import { DeviceIcon } from '../icons/DeviceIcons';
-import type { DeviceKind, HardwareRecommendation, NetworkDesign } from '../../types/network';
+import type { DeviceKind } from '../icons/DeviceIcons';
 
-const ROLE_KIND: Record<HardwareRecommendation['role'], DeviceKind> = {
-  router: 'router',
-  firewall: 'firewall',
-  'core-switch': 'l3switch',
-  'access-switch': 'switch',
-};
+function kindOf(role: string): DeviceKind {
+  const r = role.toLowerCase();
+  if (r.includes('layer 3')) return 'l3switch';
+  if (r.includes('access switch')) return 'switch';
+  if (r.includes('firewall')) return 'firewall';
+  if (r.includes('internet')) return 'cloud';
+  if (r.includes('router')) return 'router';
+  if (r.includes('laptop')) return 'laptop';
+  if (r.includes('server')) return 'server';
+  if (r.includes('printer')) return 'printer';
+  if (r.includes('access point')) return 'ap';
+  return 'pc';
+}
 
-const ROLE_LABEL: Record<HardwareRecommendation['role'], string> = {
-  router: 'Edge router',
-  firewall: 'Firewall',
-  'core-switch': 'Core switch',
-  'access-switch': 'Access switches',
-};
-
-export function HardwareTab({ design }: { design: NetworkDesign }): ReactElement {
+export function HardwareTab({ design }: { design: Design }): ReactElement {
+  const unverified = CATALOG.filter((m) => m.evidence === 'recalled' && design.devices.some((d) => d.model === m.id));
   return (
     <div className="hw-grid">
-      {design.hardware.map((h) => (
-        <article className="hw-card" key={h.role}>
-          <DeviceIcon kind={ROLE_KIND[h.role]} size={52} />
+      {design.hardware.map((h, i) => (
+        <article className="hw-card" key={`${h.role}-${i}`}>
+          <DeviceIcon kind={kindOf(h.role)} size={52} />
           <div>
-            <h3>{ROLE_LABEL[h.role]}</h3>
-            <p className="hw-model">{h.model} <span className="badge">x{h.quantity}</span></p>
+            <h3>{h.role} <span className="dim">{h.devices.join(', ')}</span></h3>
+            <p className="hw-model">
+              {h.yourModel} <span className="badge">x{h.quantity}</span>
+              {h.status === 'change' ? <span className="tag p2p">suggest: {h.recommended}</span> : <span className="tag ok">fits</span>}
+            </p>
             <p className="why">{h.why}</p>
           </div>
         </article>
       ))}
       <p className="note wide">
-        Recommendations come from simple sizing rules. Models marked unverified in the explanation were not checked
-        against an official datasheet. Check Cisco's current ordering guide before you buy.
+        Model names come from the Packet Tracer device catalog. Port names for {unverified.length > 0 ? unverified.map((m) => m.label).join(', ') : 'every model used here'}{' '}
+        {unverified.length > 0 ? 'are recalled, not confirmed: check the Physical tab of the device in Packet Tracer.' : 'match the catalog.'}
       </p>
     </div>
   );
