@@ -153,7 +153,7 @@ function routerLike(design: Design, dev: PlacedDevice): ConfigLine[] {
     const link = c.links.find((l) => myPort(c, l) === a.port);
     add(`interface ${a.port}`);
     add(` description ${a.mode === 'wan' ? `WAN ${net.name} to ${link ? c.peerOf(link) : '?'}` : `LAN ${net.name}`}`, 'A label shown in "show interfaces description".');
-    add(` ip address ${a.ip} ${a.mask}`, a.mode === 'wan' ? 'Address on the point-to-point link.' : `Gateway address of ${net.name}.`);
+    add(` ip address ${a.ip} ${a.mask}`, a.mode === 'wan' ? 'Address on the point-to-point link.' : a.mode === 'gateway' ? `Gateway address of ${net.name}.` : `Its fixed address in ${net.name}; another device is the gateway.`);
     if (link?.dce === dev.name) add(' clock rate 64000', 'This end is the serial DCE, so it sets the clock.');
     const acl = acls.get(a.networkId);
     if (acl) add(` ip access-group ${acl} in`, 'Apply the isolation list to traffic coming from this LAN.');
