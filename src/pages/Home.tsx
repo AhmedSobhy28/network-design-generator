@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { ExportBar } from '../components/ExportBar';
@@ -39,6 +39,8 @@ const START: Project = {
   devices: [],
 };
 
+type Snap = { project: Project; drawn: Project | null };
+
 const NOTHING: Project = { name: '', baseBlock: '10.0.0.0/16', networks: [], devices: [] };
 
 export default function Home(): ReactElement {
@@ -47,13 +49,48 @@ export default function Home(): ReactElement {
   const [dirty, setDirty] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
   const [tab, setTab] = useState<TabId>('topology');
+  const [past, setPast] = useState<Snap[]>([]);
+  const [future, setFuture] = useState<Snap[]>([]);
   const result = useDesign(drawn ?? NOTHING);
+
+  const remember = (): void => {
+    setPast((h) => [...h.slice(-49), { project, drawn }]);
+    setFuture([]);
+  };
+  const undo = (): void => {
+    const last = past[past.length - 1];
+    if (!last) return;
+    setPast(past.slice(0, -1));
+    setFuture((f) => [...f, { project, drawn }]);
+    setProject(last.project);
+    setDrawn(last.drawn);
+  };
+  const redo = (): void => {
+    const nxt = future[future.length - 1];
+    if (!nxt) return;
+    setFuture(future.slice(0, -1));
+    setPast((h) => [...h, { project, drawn }]);
+    setProject(nxt.project);
+    setDrawn(nxt.drawn);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const edit = (next: Project): void => {
     setProject(next);
     if (drawn) setDirty(true);
   };
   const draw = (): void => {
+    remember();
     setDrawn(project);
     setDirty(false);
     setRevealKey((k) => k + 1);
@@ -65,14 +102,21 @@ export default function Home(): ReactElement {
     setProject((p) => ({ ...p, ...patch }));
   };
   const edits: CanvasEdits = {
-    onMove: (pos) => patchDrawn({ positions: { ...(drawn?.positions ?? {}), ...pos } }),
-    onLink: (a, b) => patchDrawn({ manualLinks: [...(drawn?.manualLinks ?? []), { a, b }] }),
-    onUnlink: (pairs) =>
-      patchDrawn({ manualLinks: (drawn?.manualLinks ?? []).filter((m) => !pairs.some((p) => (p.a === m.a && p.b === m.b) || (p.a === m.b && p.b === m.a))) }),
-    onResetLayout: () => patchDrawn({ positions: {} }),
+    onMove: (pos) => { remember(); patchDrawn({ positions: { ...(drawn?.positions ?? {}), ...pos } }); },
+    onLink: (a, b) => { remember(); patchDrawn({ manualLinks: [...(drawn?.manualLinks ?? []), { a, b }] }); },
+    onUnlink: (pairs) => {
+      remember();
+      patchDrawn({ manualLinks: (drawn?.manualLinks ?? []).filter((m) => !pairs.some((p) => (p.a === m.a && p.b === m.b) || (p.a === m.b && p.b === m.a))) });
+    },
+    onResetLayout: () => { remember(); patchDrawn({ positions: {} }); },
+    onUndo: undo,
+    onRedo: redo,
+    canUndo: past.length > 0,
+    canRedo: future.length > 0,
   };
 
   const drawNow = (next: Project): void => {
+    remember();
     setProject(next);
     setDrawn(next);
     setDirty(false);
