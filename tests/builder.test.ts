@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildDesign } from '../src/engine/build';
-import { cableFor, CATALOG } from '../src/engine/catalog';
+import { cableFor, CATALOG, CATEGORIES, modelsFor } from '../src/engine/catalog';
 import { buildCablingTable } from '../src/generators/cabling';
 import { generateConfigs, portRanges } from '../src/generators/configs';
 import { buildMatrix } from '../src/generators/matrix';
-import type { Project } from '../src/types/project';
+import { buildAll } from '../src/hooks/useDesign';
+import type { Category, DeviceInput, Project } from '../src/types/project';
 import { EXAMPLES } from '../src/utils/examples';
 import { intToIp, ipToInt } from '../src/utils/ipv4';
 
@@ -195,17 +196,25 @@ describe('errors (user is in control, bad input is explained)', () => {
   it('rejects a base block that is too small', () => {
     expect(errors({ ...base, baseBlock: '10.0.0.0/28' }).join(' ')).toMatch(/too small/);
   });
-  it('rejects no devices / no networks', () => {
+  it('rejects no devices, but invents a LAN when none was given', () => {
     expect(errors({ ...base, devices: [] }).join(' ')).toMatch(/at least one device/);
-    expect(errors({ ...base, networks: [] }).join(' ')).toMatch(/at least one network/);
+    const d = buildDesign({ ...base, networks: [], devices: base.devices.map((x) => ({ ...x, networks: [] })) });
+    expect(d.messages.filter((m) => m.level === 'error')).toEqual([]);
+    expect(d.networks.some((n) => n.type === 'LAN')).toBe(true);
   });
-  it('rejects two gateways in one LAN', () => {
+  it('accepts two routers in one LAN: first is the gateway, the spare wires in like a device', () => {
     const p: Project = { ...base, devices: [...base.devices, { id: 'x', category: 'router', model: '2901', quantity: 1, networks: ['n1'] }] };
-    expect(errors(p).join(' ')).toMatch(/more than one gateway/);
+    const d = buildDesign(p);
+    expect(d.messages.filter((m) => m.level === 'error')).toEqual([]);
+    expect(d.addresses.filter((a) => a.mode === 'gateway' && a.networkId === 'n1')).toHaveLength(1);
+    // two-sites already has R1 and R2, so the extra router is R3
+    const spare = d.addresses.find((a) => a.device === 'R3' && a.networkId === 'n1');
+    expect(spare?.mode).toBe('static');
+    expect(d.links.some((l) => l.from.device === 'R3' || l.to.device === 'R3')).toBe(true);
   });
-  it('rejects a PC placed on a WAN', () => {
+  it('rejects a PC placed on a WAN, in plain words', () => {
     const p: Project = { ...base, devices: [...base.devices, { id: 'x', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n3'] }] };
-    expect(errors(p).join(' ')).toMatch(/cannot sit on the WAN/);
+    expect(errors(p).join(' ')).toMatch(/can't plug into the WAN/);
   });
   it('rejects a router that runs out of ports', () => {
     const p: Project = {
@@ -221,7 +230,7 @@ describe('errors (user is in control, bad input is explained)', () => {
   it('rejects serial on a model without serial and invalid quantity', () => {
     const p: Project = { ...base, networks: base.networks.map((n) => (n.id === 'n3' ? { ...n, medium: 'serial' as const } : n)), devices: base.devices.map((x) => (x.id === 'd2' ? { ...x, model: '5506-X', category: 'firewall' as const } : x)) };
     expect(errors(p).join(' ')).toMatch(/no serial support/);
-    expect(errors({ ...base, devices: base.devices.map((x, i) => (i === 3 ? { ...x, quantity: 0 } : x)) }).join(' ')).toMatch(/quantity/);
+    expect(errors({ ...base, devices: base.devices.map((x, i) => (i === 3 ? { ...x, quantity: 0 } : x)) }).join(' ')).toMatch(/whole number/);
   });
   it('rejects a WAN with three devices', () => {
     const p: Project = { ...base, devices: [...base.devices, { id: 'x', category: 'router', model: '2901', quantity: 1, networks: ['n3'] }] };
@@ -325,4 +334,140 @@ describe('cabling steps', () => {
     const serial = rows.find((r) => r.cable === 'Serial DCE')!;
     expect(serial.steps).toContain('Serial DCE');
   });
+});
+
+const errorsOf = (p: Project): string[] => buildDesign(p).messages.filter((m) => m.level === 'error').map((m) => m.text);
+
+/** Ahmed's campus design from Dec 3: one LAN "local", devices added with no network picked. */
+const campus = (): Project => ({
+  name: 'Small campus',
+  baseBlock: '10.0.0.0/16',
+  growthPercent: 25,
+  networks: [{ id: 'n1', name: 'local', type: 'LAN', dhcp: true }],
+  devices: [
+    { id: 'd1', category: 'router', model: 'ISR4321', quantity: 3, networks: [] },
+    { id: 'd2', category: 'switch', model: 'PT-Switch', quantity: 4, networks: [] },
+    { id: 'd3', category: 'pc', model: 'PC-PT', quantity: 4, networks: [] },
+    { id: 'd4', category: 'laptop', model: 'Laptop-PT', quantity: 2, networks: [] },
+    { id: 'd5', category: 'printer', model: 'Printer-PT', quantity: 2, networks: [] },
+  ],
+});
+
+describe('beginner inference', () => {
+  it('builds the campus design with unassigned devices: zero errors', () => {
+    expect(errorsOf(campus())).toEqual([]);
+  });
+
+  it('auto-assigns every device to the single LAN', () => {
+    const d = buildDesign(campus());
+    expect(d.devices).toHaveLength(15);
+    for (const dev of d.devices) expect(dev.networkIds).toContain('n1');
+  });
+
+  it('makes the first router the gateway and wires the other two in like devices', () => {
+    const d = buildDesign(campus());
+    const gwAddr = d.addresses.filter((a) => a.mode === 'gateway');
+    expect(gwAddr).toHaveLength(1);
+    expect(gwAddr[0].device).toBe('R1');
+    for (const spare of ['R2', 'R3']) {
+      const a = d.addresses.find((x) => x.device === spare);
+      expect(a?.mode).toBe('static');
+      expect(a?.ip).not.toBe('');
+      expect(d.links.some((l) => l.from.device === spare || l.to.device === spare)).toBe(true);
+    }
+    // every end device is cabled
+    for (const name of ['PC1', 'PC2', 'PC3', 'PC4', 'LAP1', 'LAP2', 'PRN1', 'PRN2']) {
+      expect(d.links.some((l) => l.from.device === name || l.to.device === name)).toBe(true);
+    }
+  });
+
+  it('spare routers get a default route to the LAN gateway and a real interface config', () => {
+    const r = buildAll(campus());
+    expect(r.errors).toEqual([]);
+    const d = r.design;
+    for (const spare of ['R2', 'R3']) {
+      const def = d.routes.find((x) => x.device === spare && x.destination === '0.0.0.0');
+      expect(def?.nextHop).toBe(d.subnets[0].gateway);
+      const cfg = r.configs.find((c) => c.hostname === spare)!;
+      expect(cfg.lines.some((l) => l.cmd.trim().startsWith('ip address 10.'))).toBe(true);
+      expect(cfg.lines.some((l) => l.cmd.trim() === 'no shutdown')).toBe(true);
+    }
+  });
+
+  it('invents "My LAN" when the project has no networks at all', () => {
+    const p = campus();
+    p.networks = [];
+    const d = buildDesign(p);
+    expect(d.messages.filter((m) => m.level === 'error')).toEqual([]);
+    expect(d.networks.some((n) => n.type === 'LAN' && n.name === 'My LAN')).toBe(true);
+    expect(d.devices.length).toBe(15);
+  });
+
+  it('spreads gateways over several LANs instead of erroring', () => {
+    const p = campus();
+    p.networks = [
+      { id: 'n1', name: 'A', type: 'LAN', dhcp: true },
+      { id: 'n2', name: 'B', type: 'LAN', dhcp: true },
+    ];
+    p.devices = [
+      { id: 'd1', category: 'router', model: 'ISR4321', quantity: 2, networks: [] },
+      { id: 'd2', category: 'pc', model: 'PC-PT', quantity: 2, networks: [] },
+    ];
+    expect(errorsOf(p)).toEqual([]);
+  });
+
+  it('explains in plain words when an end device is pinned to a WAN', () => {
+    const p: Project = {
+      name: 'x',
+      baseBlock: '10.0.0.0/16',
+      networks: [
+        { id: 'n1', name: 'office', type: 'LAN' },
+        { id: 'n2', name: 'uplink', type: 'WAN', medium: 'ethernet' },
+      ],
+      devices: [
+        { id: 'd1', category: 'router', model: 'ISR4321', quantity: 1, networks: ['n1', 'n2'] },
+        { id: 'd2', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n2'] },
+      ],
+    };
+    const errs = buildAll(p);
+    expect(errs.errors.length).toBeGreaterThan(0);
+    expect(errs.errors[0]).toContain("can't plug into the WAN");
+    expect(errs.rowErrors.d2).toContain("can't plug into the WAN");
+  });
+});
+
+/** Deterministic RNG so failures reproduce. */
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('random beginner combos never error', () => {
+  const rnd = mulberry32(20261203);
+  const pickQty = (cat: Category): number => {
+    const caps: Partial<Record<Category, number>> = { router: 3, switch: 4, l3switch: 2, firewall: 2, pc: 6, laptop: 4, printer: 3, server: 2, ap: 3 };
+    return Math.floor(rnd() * ((caps[cat] ?? 3) + 1));
+  };
+  for (let round = 0; round < 60; round += 1) {
+    it(`combo ${round + 1}`, () => {
+      const devices: DeviceInput[] = [];
+      for (const cat of CATEGORIES) {
+        const q = pickQty(cat);
+        if (q === 0) continue;
+        const models = modelsFor(cat);
+        const model = models[Math.floor(rnd() * models.length)];
+        devices.push({ id: `d${devices.length + 1}`, category: cat, model: model.id, quantity: q, networks: [] });
+      }
+      if (devices.length === 0) devices.push({ id: 'd1', category: 'pc', model: 'PC-PT', quantity: 1, networks: [] });
+      const p: Project = { name: `combo ${round + 1}`, baseBlock: '10.0.0.0/16', growthPercent: 25, networks: [], devices };
+      const errs = errorsOf(p);
+      expect(errs).toEqual([]);
+    });
+  }
 });
