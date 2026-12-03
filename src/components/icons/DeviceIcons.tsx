@@ -13,6 +13,8 @@ export const DEVICE_KINDS: readonly DeviceKind[] = [
   'printer',
   'ipphone',
   'ap',
+  'camera',
+  'sensor',
   'other',
   'cloud',
 ] as const;
@@ -27,6 +29,8 @@ const KIND_LABELS: Record<DeviceKind, string> = {
   printer: 'Printer',
   ipphone: 'IP phone',
   ap: 'Access point',
+  camera: 'IP camera',
+  sensor: 'Smart sensor',
   other: 'End device',
   cloud: 'Internet',
 };
@@ -41,6 +45,8 @@ const KIND_COLORS: Record<DeviceKind, string> = {
   printer: '#5E6B85',
   ipphone: '#5E6B85',
   ap: '#5E6B85',
+  camera: '#5E6B85',
+  sensor: '#5E6B85',
   other: '#5E6B85',
   cloud: '#8FA3C0',
 };
@@ -241,6 +247,32 @@ function OtherIcon({ c }: { c: string }): ReactNode {
   );
 }
 
+/** Wired IP camera: a dome on a bracket. */
+function CameraIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <path d="M14 14 L50 14 L50 20 L14 20 Z" fill={c} stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M32 20 L32 28" stroke="#2A3242" strokeWidth="2.4" />
+      <path d="M16 30 A16 14 0 0 1 48 30 L48 38 Q32 46 16 38 Z" fill="#75829E" stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="32" cy="36" r="6" fill="#1B2233" stroke="#B9C4DA" strokeWidth="1.4" />
+      <circle cx="32" cy="36" r="2" fill="#7CF5C8" />
+    </>
+  );
+}
+
+/** Smart sensor: a small puck with signal arcs. */
+function SensorIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <ellipse cx="32" cy="44" rx="16" ry="6" fill={c} stroke="#2A3242" strokeWidth="1.4" />
+      <path d="M16 44 L16 38 Q32 30 48 38 L48 44 Q32 52 16 44 Z" fill="#75829E" stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="32" cy="38" r="2.4" fill="#7CF5C8" />
+      <path d="M24 26 Q32 18 40 26" stroke="#B9C4DA" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+      <path d="M19 21 Q32 9 45 21" stroke="#B9C4DA" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+    </>
+  );
+}
+
 /** Internet cloud. */
 function CloudIcon({ c }: { c: string }): ReactNode {
   return (
@@ -276,6 +308,10 @@ function renderKind(kind: DeviceKind, c: string): ReactNode {
       return <LaptopIcon c={c} />;
     case 'ap':
       return <ApIcon c={c} />;
+    case 'camera':
+      return <CameraIcon c={c} />;
+    case 'sensor':
+      return <SensorIcon c={c} />;
     case 'other':
       return <OtherIcon c={c} />;
     case 'cloud':
