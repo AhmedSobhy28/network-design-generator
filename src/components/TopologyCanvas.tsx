@@ -107,7 +107,7 @@ function PortEdge(props: EdgeProps): ReactElement {
     // enter the lower device from the top. Siblings share the stem, so nothing crosses.
     const downward = dy >= 0;
     const ux = downward ? sourceX : targetX;
-    const uy = (downward ? sourceY : targetY) + 50;
+    const uy = (downward ? sourceY : targetY) + 64;
     const lx = downward ? targetX : sourceX;
     const ly = (downward ? targetY : sourceY) - ICON_R;
     const [p] = getSmoothStepPath({ sourceX: ux, sourceY: uy, sourcePosition: Position.Bottom, targetX: lx, targetY: ly, targetPosition: Position.Top, borderRadius: 0, offset: 0 });
@@ -115,7 +115,7 @@ function PortEdge(props: EdgeProps): ReactElement {
     const eports = (props.data as { ports?: string[] } | undefined)?.ports;
     const eshow = eports && eports.length === 2 && zoom >= 0.45;
     const busY = (uy + ly) / 2;
-    const up = Math.abs(lx - ux) > 40 ? { x: ux + (lx - ux) * 0.3, y: busY - 9 } : { x: ux, y: uy + 16 };
+    const up = Math.abs(lx - ux) > 40 ? { x: ux + (lx - ux) * 0.3, y: busY - 9 } : { x: ux, y: uy + 14 };
     const lo = { x: lx, y: ly - 14 };
     const [first, second] = eports ?? ['', ''];
     return (
