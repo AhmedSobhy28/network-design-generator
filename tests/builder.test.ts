@@ -261,7 +261,7 @@ describe('single LAN and firewall', () => {
 describe('catalog vs the user\'s own Packet Tracer (screenshots, Dec 3 2026)', () => {
   // Exactly the models visible in his palette, per category.
   const hisRouters = ['PT8200', '4331', '4321', 'IR8340', '1941', '2901', '2911', '819IOX', '819HGW', '829', '1240', 'IR1101', 'PT-Router', 'PT-Empty', '1841', '2620XM', '2621XM', '2811'];
-  const hisSwitches = ['2960', 'PT-Switch', 'PT-Empty', '3560-24PS', '3650-24PS', 'IE 2000', 'IE-3400', 'IE-9320', 'PT-Bridge', '2950-24', '2950T'];
+  const hisSwitches = ['2960', 'Switch-PT', 'PT-Empty', '3560-24PS', '3650-24PS', 'IE 2000', 'IE-3400', 'IE-9320', 'PT-Bridge', '2950-24', '2950T'];
   const hisSecurity = ['ISA3000', '5506', '5505', 'Cyber Observer'];
   const hisWireless = ['Meraki', 'LAP-PT', '3702i', 'WLC', '3504', '2504', 'Home Router', 'AP-PT', 'AP-PT-A', 'AP-PT-AC', 'AP-PT-N', 'WRT300N', 'Home Gateway', 'Cell Tower', 'CO Server'];
   const names = (cats: string[]): string[] => CATALOG.filter((m) => cats.includes(m.category)).map((m) => m.ptName);
@@ -284,6 +284,28 @@ describe('catalog vs the user\'s own Packet Tracer (screenshots, Dec 3 2026)', (
     for (const name of ours) expect(hisWireless).toContain(name);
     expect(ours).toContain('AP-PT');
   });
+});
+
+describe('every listed model builds (bug audit, Dec 3 2026)', () => {
+  // Ahmed picked PT-Switch and got "run out of Ethernet ports (0 in total)": a listed model
+  // must never fail to build. Every dropdown model, alone and with 1-2 PCs, must design cleanly.
+  const lan = { id: 'n1', name: 'LAN 1', type: 'LAN' as const, dhcp: true };
+  const projectFor = (modelId: string, pcs: number): Project => ({
+    name: 'audit',
+    baseBlock: '10.0.0.0/16',
+    networks: [lan],
+    devices: [
+      { id: 'd1', category: CATALOG.find((m) => m.id === modelId)!.category, model: modelId, quantity: 1, networks: ['n1'] },
+      ...(pcs > 0 ? [{ id: 'd2', category: 'pc' as const, model: 'PC-PT', quantity: pcs, networks: ['n1'] }] : []),
+    ],
+  });
+  for (const m of CATALOG) {
+    it(`${m.label} builds alone and with 1-2 PCs`, () => {
+      for (const pcs of [0, 1, 2]) {
+        expect(errors(projectFor(m.id, pcs)), `${m.id} with ${pcs} PCs`).toEqual([]);
+      }
+    });
+  }
 });
 
 describe('port ranges', () => {
