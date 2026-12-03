@@ -2,8 +2,7 @@ import {
   BaseEdge,
   Background,
   Controls,
-  EdgeLabelRenderer,
-  getSmoothStepPath,
+  getStraightPath,
   Handle,
   MarkerType,
   Position,
@@ -22,19 +21,18 @@ import { DeviceIcon } from './icons/DeviceIcons';
 type DeviceNodeData = { node: GraphNode } & Record<string, unknown>;
 type DeviceNode = Node<DeviceNodeData, 'device'>;
 
+/** PT-style node: just the device icon with the name and model printed underneath, no box. */
 function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
   const d = data.node;
   return (
-    <div className="dev-node" title={d.members.join(', ')}>
+    <div className="dev-node" title={`${d.label} - ${d.model}`}>
       <Handle type="target" position={Position.Top} />
-      <DeviceIcon kind={d.category} size={76} />
+      <DeviceIcon kind={d.category} size={64} />
       <div className="dev-name">
         {d.label}
         {d.auto ? <span className="badge">auto</span> : null}
       </div>
       <div className="dev-model">{d.model}</div>
-      {d.members.length > 1 ? <div className="dev-model mono">{d.members[0]} to {d.members[d.members.length - 1]}</div> : null}
-      {d.ip ? <div className="dev-ip mono">{d.ip}</div> : null}
       <Handle type="source" position={Position.Bottom} />
     </div>
   );
@@ -42,29 +40,11 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
 
 const nodeTypes = { device: DeviceNodeView };
 
-/** Orthogonal (right-angle) edge with a calm port label at the midpoint. */
+/** Straight PT-style link: a clean line with a link-up triangle at each end, like Packet Tracer. */
 function PortEdge(props: EdgeProps): ReactElement {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, markerEnd, label, id, data } = props;
-  const [path, lx, ly] = getSmoothStepPath({
-    sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14,
-  });
-  const reveal = (data as { reveal?: boolean; labelDelay?: string } | undefined)?.reveal === true;
-  const labelDelay = (data as { labelDelay?: string } | undefined)?.labelDelay;
-  return (
-    <>
-      <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} />
-      {label ? (
-        <EdgeLabelRenderer>
-          <div
-            className={reveal ? 'edge-label mono reveal' : 'edge-label mono'}
-            style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, animationDelay: labelDelay }}
-          >
-            {label}
-          </div>
-        </EdgeLabelRenderer>
-      ) : null}
-    </>
-  );
+  const { sourceX, sourceY, targetX, targetY, style, markerEnd, markerStart, id } = props;
+  const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />;
 }
 
 const edgeTypes = { port: PortEdge };
@@ -77,6 +57,9 @@ const CABLE_STYLE: Record<string, { color: string; dash?: string; width?: number
   'Serial DCE': { color: '#F43F5E', width: 2.5 },
   Console: { color: '#7DD3FC', dash: '2 4', width: 2 },
 };
+
+/** Green end triangles, as PT shows a link once it is up. */
+const LINK_UP = '#3DDC74';
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -98,10 +81,11 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         source: e.source,
         target: e.target,
         type: 'port',
-        label: e.label,
+        ariaLabel: `${e.source} to ${e.target}: ${e.label}, ${e.cable}`,
         data: { dashed: st.dash !== undefined, core: e.kind !== 'access' },
         style: { stroke: st.color, strokeWidth: st.width ?? 2, strokeDasharray: st.dash },
-        markerEnd: { type: MarkerType.ArrowClosed, color: st.color, width: 12, height: 12 },
+        markerStart: { type: MarkerType.ArrowClosed, color: LINK_UP, width: 14, height: 14 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: LINK_UP, width: 14, height: 14 },
       };
     });
     // Reveal order: core first (top of the tree and WAN/uplink cables), then downward and outward.
@@ -141,7 +125,6 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         ...e,
         className: animate ? (`ndg-edge-reveal ${(e.data as { dashed?: boolean } | undefined)?.dashed ? 'edge-fade' : 'edge-draw'}`) : undefined,
         style: { ...e.style, ...(animate ? { animationDelay: `${edgeDelay(flow.edgeRank.indexOf(i))}ms` } : null) },
-        data: animate ? { dashed: (e.data as { dashed?: boolean } | undefined)?.dashed, reveal: true, labelDelay: `${edgeDelay(flow.edgeRank.indexOf(i)) + 400}ms` } : e.data,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [flow, animate, replayNonce, revealKey],
@@ -177,7 +160,8 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         <li><i style={{ background: '#C7D2E8', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 3px, #0B1220 3px 6px)' }} /> Copper Cross-Over</li>
         <li><i style={{ background: '#F43F5E' }} /> Serial DCE</li>
         <li><i style={{ background: '#7DD3FC' }} /> Console</li>
-        <li className="mono">label: upper port | lower port</li>
+        <li><i style={{ background: LINK_UP, clipPath: 'polygon(50% 0, 100% 100%, 0 100%)', borderRadius: 0 }} /> link up (after you paste the configs)</li>
+        <li className="mono">ports for every cable are in the Cables tab</li>
       </ul>
     </div>
   );
