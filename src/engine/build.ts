@@ -11,6 +11,7 @@ import type {
   Route,
   Subnet,
   WanMedium,
+  WirelessLink,
 } from '../types/project';
 import { cableFor, CATEGORY_LABELS, getModel, isEndDevice, isGateway } from './catalog';
 import type { CatalogModel } from './catalog';
@@ -29,15 +30,18 @@ const PREFIX: Record<Category, string> = {
   ap: 'AP',
   camera: 'CAM',
   sensor: 'SNS',
+  smartphone: 'SPH',
+  tablet: 'TAB',
   other: 'DEV',
 };
 
 const MAX_QUANTITY = 500;
+const WIRELESS = new Set<Category>(['smartphone', 'tablet']);
 const MAX_TOTAL = 1000;
 const DEFAULT_SWITCH = '2960-24TT';
 const DEFAULT_ISP = '2911';
 /** Fixed order in which static addresses are handed out inside a LAN. */
-const STATIC_ORDER: Category[] = ['server', 'printer', 'ap', 'camera', 'sensor', 'ipphone', 'other'];
+const STATIC_ORDER: Category[] = ['server', 'printer', 'ap', 'camera', 'sensor', 'ipphone', 'smartphone', 'tablet', 'other'];
 
 import { applyManualLinks } from './manual';
 
@@ -195,7 +199,7 @@ function inferRouterLans(
   // the design - takes the odd one out. End devices are grouped by type and filled into the
   // switches in order, a fair share each (2 per switch when the numbers allow), so the two
   // printers share one switch and the PCs share another.
-  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ipphone', 'ap', 'camera', 'sensor', 'other'];
+  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ipphone', 'ap', 'camera', 'sensor', 'smartphone', 'tablet', 'other'];
   endRows.sort((a, b) => ENDS.indexOf(a.category) - ENDS.indexOf(b.category));
   switchRows.forEach((sw, k) => {
     sw.networks = [lanIds[k % G]];
@@ -334,6 +338,7 @@ function build(rawProject: Project): Design {
   // ---- 1. expand quantities into individual devices
   const counters = new Map<Category, number>();
   const insts: Inst[] = [];
+  const wireless: WirelessLink[] = [];
   const nameOf = (cat: Category): string => {
     const n = (counters.get(cat) ?? 0) + 1;
     counters.set(cat, n);
@@ -412,7 +417,15 @@ function build(rawProject: Project): Design {
       });
     }
     const switches = members.filter((i) => i.dev.category === 'switch' && i.dev.networkIds[0] === lan.id);
-    const endpoints = members.filter((i) => isEndDevice(i.dev.category) && i.dev.networkIds[0] === lan.id);
+    const wirelessEnds = members.filter((i) => WIRELESS.has(i.dev.category) && i.dev.networkIds[0] === lan.id);
+    const endpoints = members.filter((i) => isEndDevice(i.dev.category) && !WIRELESS.has(i.dev.category) && i.dev.networkIds[0] === lan.id);
+    const aps = endpoints.filter((i) => i.dev.category === 'ap');
+    if (wirelessEnds.length > 0 && aps.length === 0) {
+      const ap = addInst('ap', 'AccessPoint-PT', [lan.id], { auto: true, autoReason: `LAN "${lan.name}" has smartphones or tablets, which join only over Wi-Fi, so an access point was added.` });
+      endpoints.push(ap);
+      aps.push(ap);
+      messages.push({ level: 'info', text: `${ap.dev.name} (Access Point) was added automatically. ${ap.dev.autoReason}` });
+    }
     const gwIsL3 = gw?.dev.category === 'l3switch';
     const vlan = vlanOf.get(lan.id) ?? 10;
     if (!gw) {
@@ -539,6 +552,9 @@ function build(rawProject: Project): Design {
       if (isGateway(e.dev.category)) demoted.set(e.dev.name, ep);
       onHub += 1;
     }
+    wirelessEnds.forEach((w, i) => {
+      wireless.push({ device: w.dev.name, ap: aps[i % aps.length].dev.name, networkId: lan.id });
+    });
   }
 
   // ---- 3. WAN wiring
@@ -821,6 +837,7 @@ function build(rawProject: Project): Design {
     networks,
     devices: insts.map((i) => i.dev),
     links,
+    wireless,
     subnets,
     addresses,
     routes,
