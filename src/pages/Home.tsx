@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { moveDevice } from '../utils/move';
+import { autoNetworks } from '../utils/autonets';
 import type { ReactElement } from 'react';
 
 import { ExportBar } from '../components/ExportBar';
@@ -48,6 +49,7 @@ export default function Home(): ReactElement {
   const [project, setProject] = useState<Project>(START);
   const [drawn, setDrawn] = useState<Project | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [autoNotes, setAutoNotes] = useState<string[]>([]);
   const [revealKey, setRevealKey] = useState(0);
   const [tab, setTab] = useState<TabId>('topology');
   const [past, setPast] = useState<Snap[]>([]);
@@ -92,7 +94,9 @@ export default function Home(): ReactElement {
   };
   const draw = (): void => {
     remember();
-    setDrawn(project);
+    const a = autoNetworks(project);
+    setAutoNotes(a.notes);
+    setDrawn(a.project);
     setDirty(false);
     setRevealKey((k) => k + 1);
     setTab('topology');
@@ -116,7 +120,7 @@ export default function Home(): ReactElement {
       if (!r.ok) return r.reason;
       remember();
       setDrawn(r.project);
-      setProject((p) => ({ ...p, devices: r.project.devices, positions: {} }));
+      setProject((p) => ({ ...p, devices: r.project.devices, networks: r.project.networks, positions: {} }));
       return null;
     },
     onUndo: undo,
@@ -213,6 +217,7 @@ export default function Home(): ReactElement {
                 {tab === 'hardware' && <HardwareTab design={result.design} />}
                 {tab === 'ai' && <AiReviewTab design={result.design} />}
               </section>
+              {autoNotes.length > 0 ? <ul className="messages">{autoNotes.map((n, i) => <li key={i} className="info">{n}</li>)}</ul> : null}
               <ul className="messages">
                 {result.design.messages.map((m, i) => (
                   <li key={i} className={m.level}>{m.text}</li>
