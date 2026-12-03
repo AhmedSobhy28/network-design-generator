@@ -364,6 +364,9 @@ export function buildPktXml(design: Design, configs: DeviceConfig[], data: PktDa
   const ids = new Ids(`${design.project.name}|${design.devices.length}|${design.links.length}`);
   const graph = buildGraph(design);
   const pos = new Map(graph.nodes.map((n) => [n.id, n]));
+  // Packet Tracer coordinates must be positive: shift the tidy-tree drawing so its top-left is at (80, 60).
+  const minX = Math.min(0, ...graph.nodes.map((nd) => nd.x));
+  const minY = Math.min(0, ...graph.nodes.map((nd) => nd.y));
   const placed = new Map<string, Placed>();
   const serialUse = new Set<string>();
   for (const l of design.links) {
@@ -412,8 +415,8 @@ export function buildPktXml(design: Design, configs: DeviceConfig[], data: PktDa
       UUID: uuid,
       MEM: p.mem,
       DEV: p.devAddr,
-      X: String(Math.round(100 + (g?.x ?? n * 120) * 0.75)),
-      Y: String(Math.round(80 + (g?.y ?? 0) * 0.75)),
+      X: String(Math.round(80 + ((g?.x ?? n * 160) - minX) * 0.8)),
+      Y: String(Math.round(60 + ((g?.y ?? 0) - minY) * 0.8)),
       SERIAL: ids.serial(),
       IP: '',
       MASK: '',
