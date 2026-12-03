@@ -1,42 +1,38 @@
 import { useMemo } from 'react';
 
-import { generateDesign } from '../engine/design';
+import { buildDesign } from '../engine/build';
 import { buildCablingTable } from '../generators/cabling';
 import type { CablingRow } from '../generators/cabling';
-import { buildMatrix } from '../generators/connectivity';
-import type { ConnectivityRow } from '../generators/connectivity';
-import { generateConfigs } from '../generators/ios';
-import type { DeviceConfig, NetworkDesign, Requirements } from '../types/network';
+import { generateConfigs } from '../generators/configs';
+import { buildMatrix } from '../generators/matrix';
+import type { MatrixRow } from '../generators/matrix';
+import type { Design, DeviceConfig, Project } from '../types/project';
 
 export interface DesignResult {
-  design: NetworkDesign;
+  design: Design;
   configs: DeviceConfig[];
-  matrix: ConnectivityRow[];
+  matrix: MatrixRow[];
   cabling: CablingRow[];
   /** Set when generation failed; the other fields are then empty. */
-  error: string | null;
+  errors: string[];
 }
 
-/**
- * Runs the whole pipeline for a set of requirements. Pure and synchronous:
- * every output is derived from `req`, so it is memoised and never stored.
- */
-export function buildAll(req: Requirements): DesignResult {
-  const design = generateDesign(req);
-  const failed = design.messages.some((m) => m.level === 'error') || design.devices.length === 0;
-  if (failed) {
-    const first = design.messages.find((m) => m.level === 'error');
-    return { design, configs: [], matrix: [], cabling: [], error: first?.text ?? 'Could not generate a design.' };
+/** Runs the whole pipeline for a project. Pure and synchronous. */
+export function buildAll(project: Project): DesignResult {
+  const design = buildDesign(project);
+  const errors = design.messages.filter((m) => m.level === 'error').map((m) => m.text);
+  if (errors.length > 0 || design.devices.length === 0) {
+    return { design, configs: [], matrix: [], cabling: [], errors: errors.length > 0 ? errors : ['Could not generate a design.'] };
   }
   return {
     design,
     configs: generateConfigs(design),
     matrix: buildMatrix(design),
     cabling: buildCablingTable(design),
-    error: null,
+    errors: [],
   };
 }
 
-export function useDesign(req: Requirements): DesignResult {
-  return useMemo(() => buildAll(req), [req]);
+export function useDesign(project: Project): DesignResult {
+  return useMemo(() => buildAll(project), [project]);
 }
