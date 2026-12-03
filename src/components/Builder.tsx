@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { CATEGORIES, CATEGORY_LABELS, isGateway, modelsFor } from '../engine/catalog';
 import type { Category, DeviceInput, NetworkInput, Project } from '../types/project';
+import { Dropdown } from './Dropdown';
 import { EXAMPLES } from '../utils/examples';
 import { RULE_LINE } from '../utils/autonets';
 
@@ -89,12 +90,8 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
         {value.devices.map((d) => (
           <div className="item" key={d.id}>
             <div className="item-line">
-              <select aria-label="Category" value={d.category} onChange={(e) => changeCategory(d, e.target.value as Category)}>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-              </select>
-              <select aria-label="Model" value={d.model} onChange={(e) => setDev(d.id, { model: e.target.value })}>
-                {modelsFor(d.category).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
+              <Dropdown label="Category" value={d.category} options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))} onChange={(v) => changeCategory(d, v as Category)} />
+              <Dropdown label="Model" value={d.model} options={modelsFor(d.category).map((m) => ({ value: m.id, label: m.label }))} onChange={(v) => setDev(d.id, { model: v })} />
               <input aria-label="Quantity" className="qty" type="number" min={1} max={500} value={d.quantity} onChange={(e) => setDev(d.id, { quantity: toQty(e.target.value) })} />
               <button type="button" className="x" aria-label="Remove device" onClick={() => removeDev(d.id)}>x</button>
             </div>
@@ -112,10 +109,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
             {advanced && !isGateway(d.category) && lans.length > 1 ? (
               <div className="item-opts">
                 <label className="inline">In network
-                  <select aria-label="LAN" value={d.networks[0] ?? ''} onChange={(e) => setDev(d.id, { networks: [e.target.value] })}>
-                    {d.networks[0] === undefined ? <option value="">Choose a LAN</option> : null}
-                    {lans.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
-                  </select>
+                  <Dropdown label="LAN" value={d.networks[0] ?? undefined} placeholder="Choose a LAN" options={lans.map((n) => ({ value: n.id, label: n.name }))} onChange={(v) => setDev(d.id, { networks: [v] })} />
                 </label>
               </div>
             ) : null}
@@ -138,10 +132,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
               <div className="item" key={n.id}>
                 <div className="item-line">
                   <input aria-label="Network name" value={n.name} onChange={(e) => setNet(n.id, { name: e.target.value })} />
-                  <select aria-label="Network type" value={n.type} onChange={() => setNet(n.id, n.type === 'LAN' ? { type: 'WAN', medium: 'ethernet' } : { type: 'LAN', dhcp: false })}>
-                    <option value="LAN">LAN</option>
-                    <option value="WAN">WAN</option>
-                  </select>
+                  <Dropdown label="Network type" value={n.type} options={[{ value: 'LAN', label: 'LAN' }, { value: 'WAN', label: 'WAN' }]} onChange={(v) => { if (v !== n.type) setNet(n.id, n.type === 'LAN' ? { type: 'WAN', medium: 'ethernet' } : { type: 'LAN', dhcp: false }); }} />
                   <button type="button" className="x" aria-label={`Remove ${n.name}`} onClick={() => removeNet(n.id)}>x</button>
                 </div>
                 {n.type === 'LAN' ? (
@@ -152,10 +143,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
                 ) : (
                   <div className="item-opts">
                     <label className="inline">Cable
-                      <select value={n.medium ?? 'ethernet'} onChange={(e) => setNet(n.id, { medium: e.target.value as 'ethernet' | 'serial' })}>
-                        <option value="ethernet">Ethernet</option>
-                        <option value="serial">Serial</option>
-                      </select>
+                      <Dropdown label="Cable" value={n.medium ?? 'ethernet'} options={[{ value: 'ethernet', label: 'Ethernet' }, { value: 'serial', label: 'Serial' }]} onChange={(v) => setNet(n.id, { medium: v as 'ethernet' | 'serial' })} />
                     </label>
                     <span className="hint">One device on a WAN = link to the internet.</span>
                   </div>
