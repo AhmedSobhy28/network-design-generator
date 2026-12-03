@@ -15,15 +15,15 @@ export interface CablingRow {
 }
 
 const CABLE_HELP: Record<Cable, string> = {
-  'Copper straight-through': 'Unlike devices (host or router to switch).',
-  'Copper cross-over': 'Like devices (switch to switch, router to router, router to firewall).',
+  'Copper Straight-Through': 'Unlike devices (host or router to switch).',
+  'Copper Cross-Over': 'Like devices (switch to switch, router to router, router to firewall).',
   'Serial DCE': 'Serial link. Pick the DCE cable and start at the DCE device; the other end becomes DTE.',
   Console: 'Rollover cable from a PC RS 232 port to the Console port. Only needed to configure by terminal.',
 };
 
 const CABLE_NAME: Record<Cable, string> = {
-  'Copper straight-through': 'the Copper Straight-Through cable',
-  'Copper cross-over': 'the Copper Cross-Over cable',
+  'Copper Straight-Through': 'the Copper Straight-Through cable',
+  'Copper Cross-Over': 'the Copper Cross-Over cable',
   'Serial DCE': 'the Serial DCE cable',
   Console: 'the Console cable',
 };
