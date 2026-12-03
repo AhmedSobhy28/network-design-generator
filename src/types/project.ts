@@ -131,6 +131,8 @@ export interface Route {
 export interface Message {
   level: 'error' | 'warning' | 'info';
   text: string;
+  /** Device row the message is about, when there is one. */
+  deviceId?: string;
 }
 
 export interface ConfigLine {
