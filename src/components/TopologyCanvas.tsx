@@ -7,6 +7,9 @@ import {
   MarkerType,
   Position,
   ReactFlow,
+  getNodesBounds,
+  getViewportForBounds,
+  useReactFlow,
 } from '@xyflow/react';
 import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -14,6 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import type { Design } from '../types/project';
+import { setFullGraphExporter } from '../utils/canvasExport';
 import { buildGraph } from '../utils/layout';
 import type { GraphNode } from '../utils/layout';
 import { DeviceIcon } from './icons/DeviceIcons';
@@ -44,6 +48,38 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
 }
 
 const nodeTypes = { device: DeviceNodeView };
+
+/**
+ * Registers a PNG renderer for the WHOLE graph (not just what is on screen). It sizes the
+ * image to the graph bounds, so a 48-device office exports at full detail instead of tiny specks.
+ */
+function FullGraphExporter(): null {
+  const { getNodes } = useReactFlow();
+  useEffect(() => {
+    setFullGraphExporter(async (scale = 2) => {
+      const { toBlob } = await import('html-to-image');
+      const nodes = getNodes();
+      const vp = document.querySelector<HTMLElement>('.react-flow__viewport');
+      if (!vp || nodes.length === 0) throw new Error('The topology canvas is not on screen.');
+      const b = getNodesBounds(nodes);
+      const pad = 80;
+      const w = Math.min(Math.max(Math.round(b.width + pad * 2), 900), 6000);
+      const h = Math.min(Math.max(Math.round(b.height + pad * 2 + 40), 500), 6000);
+      const v = getViewportForBounds(b, w, h, 0.1, 2, 0.08);
+      const blob = await toBlob(vp, {
+        backgroundColor: '#070B14',
+        width: w,
+        height: h,
+        pixelRatio: scale,
+        style: { width: `${w}px`, height: `${h}px`, transform: `translate(${v.x}px, ${v.y}px) scale(${v.zoom})` },
+      });
+      if (blob === null) throw new Error('PNG export failed: the browser could not render the graph.');
+      return blob;
+    });
+    return () => setFullGraphExporter(null);
+  }, [getNodes]);
+  return null;
+}
 
 /**
  * Straight PT-style link. Handles sit at each icon's center, so the line is clipped back by
@@ -158,7 +194,7 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
 
   return (
     <div className="canvas-stack">
-      <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology">
+      <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology" style={flow.nodes.length > 24 ? { height: 'min(86vh, 900px)' } : undefined}>
       <div className="canvas-actions">
         <button type="button" className="chip" onClick={() => { setSkipped(false); setReplayNonce((n) => n + 1); }}>
           Replay
@@ -179,6 +215,7 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         nodesConnectable={false}
         proOptions={{ hideAttribution: true }}
       >
+        <FullGraphExporter />
         <Background color="#1F2A44" gap={22} />
         <Controls showInteractive={false} />
       </ReactFlow>
