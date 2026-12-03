@@ -7,7 +7,9 @@ import { EXAMPLES } from '../utils/examples';
 import { askGemini } from '../utils/gemini';
 import { buildDescribePrompt, extractJson, specToProject } from '../utils/describe';
 import { DEFAULT_OFFICES, MAX_OFFICES, officesProject } from '../utils/offices';
-import type { OfficesInput } from '../utils/offices';
+import type { OfficesInput, Area } from '../utils/offices';
+import { AREA_DEVICES } from '../utils/offices';
+import { TEMPLATES, getTemplate, templateProject, templateSummary } from '../utils/templates';
 
 interface BuilderProps {
   value: Project;
@@ -78,6 +80,26 @@ export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps
       setDesc({ phase: 'error', message: err instanceof Error ? err.message : 'The AI did not answer. Try again.' });
     }
   };
+  const [tplId, setTplId] = useState<string>('');
+  const [tplAreas, setTplAreas] = useState<Area[]>([]);
+  const [tplNet, setTplNet] = useState(true);
+  const [tplNotes, setTplNotes] = useState<string[]>([]);
+  const pickTemplate = (id: string): void => {
+    const t = getTemplate(id);
+    setTplId(id);
+    setTplAreas(t.areas.map((a) => ({ name: a.name, counts: { ...a.counts } })));
+    setTplNet(t.internet);
+    setTplNotes([]);
+  };
+  const setTplCount = (i: number, cat: Category, raw: string): void =>
+    setTplAreas(tplAreas.map((a, k) => (k === i ? { ...a, counts: { ...a.counts, [cat]: toQty(raw) } } : a)));
+  const buildTemplate = (): void => {
+    const t = getTemplate(tplId);
+    const r = templateProject(t, tplAreas, value.name.trim() || t.name, value.baseBlock, tplNet);
+    onChange(r.project);
+    onDescribe?.(r.project);
+    setTplNotes(r.notes);
+  };
   const [off, setOff] = useState<OfficesInput>(DEFAULT_OFFICES);
   const setOffN = (k: keyof OfficesInput, raw: string): void => setOff({ ...off, [k]: toQty(raw) });
   const lans = value.networks.filter((n) => n.type === 'LAN');
@@ -122,6 +144,45 @@ export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps
       <section className="step" aria-label="Step 1: name">
         <h3><span className="step-num">1</span> Name your project</h3>
         <input className="name-input" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
+      </section>
+
+      <section className="step templates" aria-label="Start from a template">
+        <h3><span className="step-num">T</span> Start from a ready template</h3>
+        <p className="hint">Pick one, change the numbers, press Build. No account or key needed. Or skip this and add your own devices below.</p>
+        <div className="tpl-chips" role="group" aria-label="Templates">
+          {TEMPLATES.map((t) => (
+            <button type="button" key={t.id} className={tplId === t.id ? 'chip on' : 'chip'} aria-pressed={tplId === t.id} onClick={() => pickTemplate(t.id)}>{t.label}</button>
+          ))}
+        </div>
+        {tplId ? (
+          <div className="tpl-edit">
+            <p className="hint">{getTemplate(tplId).blurb}</p>
+            {tplAreas.map((a, i) => (
+              <div className="tpl-area" key={i}>
+                <input className="tpl-name" aria-label={`Area ${i + 1} name`} value={a.name} onChange={(e) => setTplAreas(tplAreas.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
+                <div className="tpl-counts">
+                  {AREA_DEVICES.filter((d) => d.category !== 'other').map((d) => (
+                    <label className="field tiny" key={d.category}>
+                      <span className="label">{d.label}</span>
+                      <input aria-label={`${a.name} ${d.label}`} type="number" min={0} max={100} value={a.counts[d.category] ?? 0} onChange={(e) => setTplCount(i, d.category, e.target.value)} />
+                    </label>
+                  ))}
+                </div>
+                {tplAreas.length > 1 ? <button type="button" className="x" aria-label={`Remove ${a.name}`} onClick={() => setTplAreas(tplAreas.filter((_, k) => k !== i))}>x</button> : null}
+              </div>
+            ))}
+            {tplAreas.length < MAX_OFFICES ? (
+              <button type="button" className="chip" onClick={() => setTplAreas([...tplAreas, { name: `Area ${tplAreas.length + 1}`, counts: { pc: 5 } }])}>+ Add an area</button>
+            ) : null}
+            <label className="inline"><input type="checkbox" checked={tplNet} onChange={(e) => setTplNet(e.target.checked)} /> Connect to the internet</label>
+            {(() => {
+              const s = templateSummary(tplAreas);
+              return <p className="hint">The program adds {s.routers} router{s.routers === 1 ? '' : 's'} and {s.switches} switch{s.switches === 1 ? '' : 'es'} for your {s.devices} devices.</p>;
+            })()}
+            <button type="button" className="chip add" onClick={buildTemplate}>Build this network</button>
+            {tplNotes.map((n, i) => <p className="hint" key={i}>{n}</p>)}
+          </div>
+        ) : null}
       </section>
 
       <section className="step describe" aria-label="Describe your network">
