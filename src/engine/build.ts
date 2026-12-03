@@ -10,6 +10,7 @@ import type {
   Project,
   Route,
   Subnet,
+  WanMedium,
 } from '../types/project';
 import { cableFor, CATEGORY_LABELS, getModel, isEndDevice, isGateway } from './catalog';
 import type { CatalogModel } from './catalog';
@@ -159,40 +160,43 @@ function inferRouterLans(
     networks.push({ id, name: `LAN ${i + 1}`, type: 'LAN', dhcp: true });
     return id;
   });
-  const portsOf = (d: Project['devices'][number]): number => getModel(d.model)?.ports.length ?? 0;
-  let hub = 0;
-  for (let i = 1; i < G; i += 1) if (portsOf(gates[i]) > portsOf(gates[hub])) hub = i;
-  const starOk = portsOf(gates[hub]) >= G && gates.every((g, i) => i === hub || portsOf(g) >= 2);
-  if (starOk) {
-    let wanCount = 0;
-    gates.forEach((g, i) => {
-      g.networks = [lanIds[i]];
-      if (i !== hub) {
-        wanCount += 1;
-        const wid = newId();
-        networks.push({ id: wid, name: `WAN ${wanCount}`, type: 'WAN', medium: 'ethernet' });
-        g.networks.push(wid);
-        gates[hub].networks.push(wid);
-      }
-    });
-    notes.push(
-      `Every router is the head of its own LAN (LAN 1 to LAN ${G}), and the routers are linked one-to-one with /30 links. Add networks by hand under Advanced options if you want another shape.`,
-    );
-  } else {
-    const cid = newId();
-    networks.push({ id: cid, name: 'Router links', type: 'LAN', dhcp: false, core: true });
-    gates.forEach((g, i) => {
-      g.networks = [lanIds[i], cid];
-    });
-    notes.push(
-      `Every router is the head of its own LAN (LAN 1 to LAN ${G}). Their ports are not enough for direct router-to-router cables, so the routers meet at a small switch in the middle.`,
-    );
-  }
-  switchRows.forEach((s, i) => {
-    s.networks = [lanIds[i % G]];
+  const model = (d: Project['devices'][number]) => getModel(d.model);
+  const ethCap = (d: Project['devices'][number]): number => Math.max(0, (model(d)?.ports.length ?? 0) - 1); // one port heads the LAN
+  const serCap = (d: Project['devices'][number]): number => model(d)?.serial?.ports.length ?? 0;
+  // Chain of routers, best-equipped router in the middle (R2 - R1 - R3): a chain keeps every
+  // link a short horizontal line in the drawing and needs at most two router ports per router.
+  const byCap = [...gates].sort((a, b) => ethCap(b) + serCap(b) - (ethCap(a) + serCap(a)));
+  const order: Project['devices'] = [];
+  byCap.forEach((g, k) => (k % 2 === 0 ? order.push(g) : order.unshift(g)));
+  const degree = (idx: number): number => (idx > 0 ? 1 : 0) + (idx < order.length - 1 ? 1 : 0);
+  const ethOk = order.every((g, k) => degree(k) <= ethCap(g));
+  const serOk = order.every((g, k) => degree(k) <= serCap(g));
+  const medium: WanMedium | null = ethOk ? 'ethernet' : serOk ? 'serial' : null;
+  if (medium === null) return null;
+  gates.forEach((g, i) => {
+    g.networks = [lanIds[i]];
   });
-  endRows.forEach((e, i) => {
-    e.networks = [lanIds[i % G]];
+  for (let k = 0; k + 1 < order.length; k += 1) {
+    const wid = newId();
+    networks.push({ id: wid, name: `WAN ${k + 1}`, type: 'WAN', medium });
+    order[k].networks.push(wid);
+    order[k + 1].networks.push(wid);
+  }
+  notes.push(
+    `Every router is the head of its own LAN (LAN 1 to LAN ${G}) with its own switches below it. The routers are linked directly in a row (${order.map((_, k) => `R${gates.indexOf(order[k]) + 1}`).join(' - ')}) with /30 ${medium === 'serial' ? 'serial' : 'Gigabit'} links.${medium === 'serial' ? ' Their Gigabit ports are used by the LANs, so each router gets a serial module (see the Devices to buy tab).' : ''}`,
+  );
+  // Switches go to the routers in turn (R1, R2, R3, R1, ...), so the first router - the head of
+  // the design - takes the odd one out. End devices are grouped by type and filled into the
+  // switches in order, a fair share each (2 per switch when the numbers allow), so the two
+  // printers share one switch and the PCs share another.
+  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ap'];
+  endRows.sort((a, b) => ENDS.indexOf(a.category) - ENDS.indexOf(b.category));
+  switchRows.forEach((sw, k) => {
+    sw.networks = [lanIds[k % G]];
+  });
+  const chunk = switchRows.length > 0 ? Math.max(1, Math.ceil(endRows.length / switchRows.length)) : 0;
+  endRows.forEach((e, k) => {
+    e.networks = chunk > 0 ? [switchRows[Math.min(switchRows.length - 1, Math.floor(k / chunk))].networks[0]] : [lanIds[k % G]];
   });
   return { networks, devices: [...gates, ...switchRows, ...endRows] };
 }
@@ -467,7 +471,7 @@ function build(rawProject: Project): Design {
       }
     }
     // keep one port per other network the gateway heads (router links) free of switch uplinks
-    const reserveGw = gw ? Math.max(0, gw.dev.networkIds.filter((x) => x !== lan.id).length) : 0;
+    const reserveGw = gw ? Math.max(0, gw.dev.networkIds.filter((x) => x !== lan.id && networks.find((n) => n.id === x)?.type === 'WAN' && networks.find((n) => n.id === x)?.medium !== 'serial').length) : 0;
     if (gw && gwIsL3) {
       for (const s of sw) {
         // Star to the layer 3 switch while it has ports; otherwise hang the switch under a
@@ -488,14 +492,20 @@ function build(rawProject: Project): Design {
       }
     }
     const hubs: Inst[] = gwIsL3 && gw ? [gw, ...sw] : sw;
+    // Fair share per hub, filled in order: same-type devices (the list is grouped by type) end
+    // up together on one switch, and with two switches and two PCs each PC sits under its own.
+    const share = Math.max(1, Math.ceil(([...endpoints, ...extras].length) / Math.max(1, hubs.length)));
     let h = 0;
+    let onHub = 0;
     for (const e of [...endpoints, ...extras]) {
-      // Spread end devices over the hubs round-robin, so with two switches each PC sits under
-      // its own switch - the picture a student draws by hand in Packet Tracer. Extra routers
-      // in the LAN wire up the same way, like ordinary devices.
+      if (onHub >= share && h < hubs.length - 1) {
+        h += 1;
+        onHub = 0;
+      }
       let tries = 0;
       while (tries < hubs.length && freePorts(hubs[h]) === 0) {
         h = (h + 1) % hubs.length;
+        onHub = 0;
         tries += 1;
       }
       const hub = hubs[h];
@@ -503,7 +513,7 @@ function build(rawProject: Project): Design {
       const ep = takePort(e, 'first');
       connect(e, ep, hub, takePort(hub, 'first'), lan.id, 'access');
       if (isGateway(e.dev.category)) demoted.set(e.dev.name, ep);
-      h = (h + 1) % hubs.length;
+      onHub += 1;
     }
   }
 
@@ -543,6 +553,16 @@ function build(rawProject: Project): Design {
     const bp = serial ? takePort(b, 'serial') : takePort(b, b.dev.category === 'l3switch' ? 'last' : 'first');
     const dce = serial ? (ispOf.has(wan.id) ? ispOf.get(wan.id)!.dev.name : a.dev.name) : undefined;
     connect(a, ap, b, bp, wan.id, 'wan', serial, dce);
+  }
+
+  for (const i of insts) {
+    if (i.serialUsed > 0 && i.model.serial) {
+      const n = Math.ceil(i.serialUsed / 2);
+      messages.push({
+        level: 'info',
+        text: `Add ${n} x ${i.model.serial.module} to ${i.dev.name} (${i.model.label}) in the Physical tab: switch it off, drag the module into slot ${i.model.serial.slots.slice(0, n).join(' and ')}, switch it on. It gives the serial ports ${i.model.serial.ports.slice(0, i.serialUsed).join(', ')}.`,
+      });
+    }
   }
 
   // ---- 4. addressing
