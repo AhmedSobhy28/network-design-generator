@@ -6,8 +6,8 @@ import type { Category, DeviceInput, NetworkInput, Project } from '../types/proj
 import { EXAMPLES } from '../utils/examples';
 import { askGemini } from '../utils/gemini';
 import { buildDescribePrompt, extractJson, specToProject } from '../utils/describe';
-import { DEFAULT_OFFICES, MAX_OFFICES, officesProject } from '../utils/offices';
-import type { OfficesInput, Area } from '../utils/offices';
+import { MAX_OFFICES } from '../utils/offices';
+import type { Area } from '../utils/offices';
 import { AREA_DEVICES } from '../utils/offices';
 import { TEMPLATES, getTemplate, templateProject, templateSummary } from '../utils/templates';
 
@@ -100,8 +100,6 @@ export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps
     onDescribe?.(r.project);
     setTplNotes(r.notes);
   };
-  const [off, setOff] = useState<OfficesInput>(DEFAULT_OFFICES);
-  const setOffN = (k: keyof OfficesInput, raw: string): void => setOff({ ...off, [k]: toQty(raw) });
   const lans = value.networks.filter((n) => n.type === 'LAN');
   const manyNets = value.networks.length > 1;
 
@@ -185,8 +183,8 @@ export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps
         ) : null}
       </section>
 
-      <section className="step describe" aria-label="Describe your network">
-        <h3><span className="step-num">AI</span> Describe your network</h3>
+      <details className="step describe">
+        <summary>AI: describe your network in words (optional, needs a free Gemini key)</summary>
         <p className="hint">Write it in your own words, in any language. The AI only reads your description; the program builds the switches, routers, cables and IPs, so the result always opens in Packet Tracer.</p>
         <textarea
           className="describe-text"
@@ -212,19 +210,7 @@ export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps
             {desc.notes?.map((n, i) => <p className="hint" key={i}>{n}</p>)}
           </div>
         ) : null}
-      </section>
-
-      <section className="step offices" aria-label="Quick start: offices">
-        <h3><span className="step-num">+</span> Quick start: offices</h3>
-        <p className="hint">A company with several offices? Every office gets its own switch and network, every two offices share a router, and a central router joins them. Pick the numbers and press Fill in.</p>
-        <div className="offices-grid">
-          <label className="field"><span className="label">Offices (1-{MAX_OFFICES})</span><input aria-label="Offices" type="number" min={1} max={MAX_OFFICES} value={off.offices} onChange={(e) => setOffN('offices', e.target.value)} /></label>
-          <label className="field"><span className="label">PCs each</span><input aria-label="PCs per office" type="number" min={0} max={40} value={off.pcs} onChange={(e) => setOffN('pcs', e.target.value)} /></label>
-          <label className="field"><span className="label">Phones each</span><input aria-label="IP phones per office" type="number" min={0} max={40} value={off.phones} onChange={(e) => setOffN('phones', e.target.value)} /></label>
-          <label className="field"><span className="label">Printers each</span><input aria-label="Printers per office" type="number" min={0} max={40} value={off.printers} onChange={(e) => setOffN('printers', e.target.value)} /></label>
-        </div>
-        <button type="button" className="chip add" onClick={() => onChange(officesProject(value.name, value.baseBlock, off))}>Fill in my offices</button>
-      </section>
+      </details>
 
       <section className="step" aria-label="Step 2: devices">
         <h3><span className="step-num">2</span> Add devices</h3>
