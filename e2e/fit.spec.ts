@@ -90,3 +90,14 @@ test('opening a bad JSON file shows a clear error', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Could not open the file');
   await expect(page.locator('.react-flow__node').first()).toBeVisible();
 });
+
+test('on a phone, Draw scrolls the drawing into view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/network-design-generator/');
+  await page.waitForSelector('.react-flow__node');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole('button', { name: 'Draw my network' }).click();
+  await page.waitForTimeout(1500);
+  const top = await page.evaluate(() => document.querySelector('.result')!.getBoundingClientRect().top);
+  expect(Math.abs(top)).toBeLessThan(120);
+});
