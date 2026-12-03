@@ -1,0 +1,231 @@
+{
+"models": {
+"1841": "models-1.json",
+"1841+serial": "models-1.json",
+"1941": "models-1.json",
+"1941+serial": "models-1.json",
+"2620XM": "models-1.json",
+"2620XM+serial": "models-1.json",
+"2621XM": "models-1.json",
+"2621XM+serial": "models-1.json",
+"2811": "models-1.json",
+"2811+serial": "models-1.json",
+"2901": "models-1.json",
+"2901+serial": "models-1.json",
+"2911": "models-1.json",
+"2911+serial": "models-2.json",
+"2950-24": "models-2.json",
+"2950T-24": "models-2.json",
+"2960-24TT": "models-2.json",
+"3560-24PS": "models-2.json",
+"3650-24PS": "models-2.json",
+"3702i": "models-2.json",
+"5505": "models-2.json",
+"5506-X": "models-2.json",
+"7960+PWR": "models-2.json",
+"819HG-4G-IOX": "models-3.json",
+"819HGW": "models-3.json",
+"829": "models-3.json",
+"AccessPoint-PT": "models-3.json",
+"AccessPoint-PT-A": "models-3.json",
+"AccessPoint-PT-AC": "models-3.json",
+"AccessPoint-PT-N": "models-4.json",
+"Bridge-PT": "models-4.json",
+"CGR1240": "models-4.json",
+"IE-2000": "models-4.json",
+"ISR4321": "models-4.json",
+"ISR4321+serial": "models-4.json",
+"ISR4331": "models-4.json",
+"ISR4331+serial": "models-4.json",
+"Laptop-PT": "models-4.json",
+"PC-PT": "models-4.json",
+"Printer-PT": "models-4.json",
+"Router-PT": "models-4.json",
+"Server-PT": "models-5.json",
+"Switch-PT": "models-5.json",
+"WiredEndDevice-PT": "models-5.json"
+},
+"catalog": {
+"2911": {
+"key": "2911",
+"standIn": false,
+"serialKey": "2911+serial"
+},
+"1941": {
+"key": "1941",
+"standIn": false,
+"serialKey": "1941+serial"
+},
+"2901": {
+"key": "2901",
+"standIn": false,
+"serialKey": "2901+serial"
+},
+"ISR4321": {
+"key": "ISR4321",
+"standIn": false,
+"serialKey": "ISR4321+serial"
+},
+"ISR4331": {
+"key": "ISR4331",
+"standIn": false,
+"serialKey": "ISR4331+serial"
+},
+"1841": {
+"key": "1841",
+"standIn": false,
+"serialKey": "1841+serial"
+},
+"2811": {
+"key": "2811",
+"standIn": false,
+"serialKey": "2811+serial"
+},
+"2620XM": {
+"key": "2620XM",
+"standIn": false,
+"serialKey": "2620XM+serial"
+},
+"2621XM": {
+"key": "2621XM",
+"standIn": false,
+"serialKey": "2621XM+serial"
+},
+"819IOX": {
+"key": "819HG-4G-IOX",
+"standIn": false
+},
+"819HGW": {
+"key": "819HGW",
+"standIn": false
+},
+"829": {
+"key": "829",
+"standIn": false
+},
+"1240": {
+"key": "CGR1240",
+"standIn": false
+},
+"IR1101": {
+"key": "2911",
+"standIn": true
+},
+"IR8340": {
+"key": "2911",
+"standIn": true
+},
+"PT8200": {
+"key": "2911",
+"standIn": true
+},
+"PT-Router": {
+"key": "Router-PT",
+"standIn": false
+},
+"PT-Empty-R": {
+"key": "2911",
+"standIn": true
+},
+"2960-24TT": {
+"key": "2960-24TT",
+"standIn": false
+},
+"2950-24": {
+"key": "2950-24",
+"standIn": false
+},
+"2950T-24": {
+"key": "2950T-24",
+"standIn": false
+},
+"IE-2000": {
+"key": "IE-2000",
+"standIn": false
+},
+"IE-3400": {
+"key": "2960-24TT",
+"standIn": true
+},
+"IE-9320": {
+"key": "2960-24TT",
+"standIn": true
+},
+"PT-Switch": {
+"key": "Switch-PT",
+"standIn": false
+},
+"PT-Bridge": {
+"key": "Bridge-PT",
+"standIn": false
+},
+"PT-Empty-S": {
+"key": "2960-24TT",
+"standIn": true
+},
+"3560-24PS": {
+"key": "3560-24PS",
+"standIn": false
+},
+"3650-24PS": {
+"key": "3650-24PS",
+"standIn": false
+},
+"5506-X": {
+"key": "5506-X",
+"standIn": false
+},
+"5505": {
+"key": "5505",
+"standIn": false
+},
+"ISA3000": {
+"key": "5506-X",
+"standIn": true
+},
+"PC-PT": {
+"key": "PC-PT",
+"standIn": false
+},
+"Laptop-PT": {
+"key": "Laptop-PT",
+"standIn": false
+},
+"Server-PT": {
+"key": "Server-PT",
+"standIn": false
+},
+"Printer-PT": {
+"key": "Printer-PT",
+"standIn": false
+},
+"7960": {
+"key": "7960+PWR",
+"standIn": false
+},
+"WiredEndDevice-PT": {
+"key": "WiredEndDevice-PT",
+"standIn": false
+},
+"AccessPoint-PT": {
+"key": "AccessPoint-PT",
+"standIn": false
+},
+"AP-PT-A": {
+"key": "AccessPoint-PT-A",
+"standIn": false
+},
+"AP-PT-AC": {
+"key": "AccessPoint-PT-AC",
+"standIn": false
+},
+"AP-PT-N": {
+"key": "AccessPoint-PT-N",
+"standIn": false
+},
+"3702i": {
+"key": "3702i",
+"standIn": false
+}
+}
+}
