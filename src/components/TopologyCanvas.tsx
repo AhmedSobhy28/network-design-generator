@@ -3,7 +3,6 @@ import {
   EdgeLabelRenderer,
   useViewport,
   Background,
-  Controls,
   getStraightPath,
   getSmoothStepPath,
   Handle,
@@ -62,11 +61,13 @@ const nodeTypes = { device: DeviceNodeView };
  * image to the graph bounds, so a 48-device office exports at full detail instead of tiny specks.
  */
 /** Keeps the whole drawing in frame: refits when the frame changes size (rotate, resize, tabs) and offers a Fit button. */
-function FitKeeper({ fitRef }: { fitRef: MutableRefObject<(() => void) | null> }): null {
-  const { fitView } = useReactFlow();
+interface ViewActions { fit: () => void; zoomIn: () => void; zoomOut: () => void }
+
+function FitKeeper({ fitRef }: { fitRef: MutableRefObject<ViewActions | null> }): null {
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
   useEffect(() => {
     const fit = (): void => { void fitView({ padding: 0.2, duration: 0 }); };
-    fitRef.current = fit;
+    fitRef.current = { fit, zoomIn: () => { void zoomIn({ duration: 150 }); }, zoomOut: () => { void zoomOut({ duration: 150 }); } };
     const el = document.querySelector('[data-testid="topology-canvas"] .react-flow');
     if (!el || typeof ResizeObserver === 'undefined') return () => { fitRef.current = null; };
     let timer = 0;
@@ -78,7 +79,7 @@ function FitKeeper({ fitRef }: { fitRef: MutableRefObject<(() => void) | null> }
     });
     ro.observe(el);
     return () => { ro.disconnect(); window.clearTimeout(timer); fitRef.current = null; };
-  }, [fitView, fitRef]);
+  }, [fitView, zoomIn, zoomOut, fitRef]);
   return null;
 }
 
@@ -233,7 +234,7 @@ export interface CanvasEdits {
 
 export function TopologyCanvas({ design, revealKey, edits }: { design: Design; revealKey: number; edits?: CanvasEdits }): ReactElement {
   const [note, setNote] = useState<{ kind: 'warn' | 'ok'; text: string } | null>(null);
-  const fitRef = useRef<(() => void) | null>(null);
+  const fitRef = useRef<ViewActions | null>(null);
   useEffect(() => {
     if (!note) return undefined;
     const t = window.setTimeout(() => setNote(null), 9000);
@@ -336,7 +337,11 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         <button type="button" className="chip" onClick={() => setSkipped(true)} disabled={!animate}>
           Skip
         </button>
-        <button type="button" className="chip" onClick={() => fitRef.current?.()} title="Fit the whole drawing in the frame">Fit</button>
+        <span className="zoom-group" role="group" aria-label="Zoom">
+          <button type="button" className="chip" onClick={() => fitRef.current?.zoomOut()} aria-label="Zoom out" title="Zoom out">&minus;</button>
+          <button type="button" className="chip" onClick={() => fitRef.current?.zoomIn()} aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" className="chip" onClick={() => fitRef.current?.fit()} title="Fit the whole drawing in the frame">Fit</button>
+        </span>
         {edits ? <button type="button" className="chip" onClick={() => edits.onUndo()} disabled={!edits.canUndo} title="Ctrl+Z">Undo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onRedo()} disabled={!edits.canRedo} title="Ctrl+Shift+Z">Redo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onResetLayout()}>Reset layout</button> : null}
@@ -387,7 +392,6 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         <FullGraphExporter />
         <FitKeeper fitRef={fitRef} />
         <Background color="#1F2A44" gap={22} />
-        <Controls showInteractive={false} position="top-right" orientation="horizontal" />
       </ReactFlow>
       </div>
       {edits ? <p className="hint canvas-hint">Drag a device to move it. Drag from the small dot under a device onto another device to add a cable. Click a cable you added and press Delete to remove it.</p> : null}
