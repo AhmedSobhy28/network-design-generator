@@ -579,4 +579,4 @@ function build(project: Project): Design {
   messages.push({ level: 'info', text: 'Routing is static: the tool computes a route for every network and a default route toward the internet.' });
   messages.push({ level: 'info', text: 'Generated configurations are templates. Paste them into Packet Tracer and check each ping before relying on them.' });
   return design;
-        }
+}
