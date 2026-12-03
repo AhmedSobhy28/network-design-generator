@@ -343,7 +343,7 @@ const campus = (): Project => ({
   name: 'Small campus',
   baseBlock: '10.0.0.0/16',
   growthPercent: 25,
-  networks: [{ id: 'n1', name: 'local', type: 'LAN', dhcp: true }],
+  networks: [],
   devices: [
     { id: 'd1', category: 'router', model: 'ISR4321', quantity: 3, networks: [] },
     { id: 'd2', category: 'switch', model: 'PT-Switch', quantity: 4, networks: [] },
@@ -358,49 +358,51 @@ describe('beginner inference', () => {
     expect(errorsOf(campus())).toEqual([]);
   });
 
-  it('auto-assigns every device to the single LAN', () => {
+  it('gives every router its own LAN and cables every device', () => {
     const d = buildDesign(campus());
-    expect(d.devices).toHaveLength(15);
-    for (const dev of d.devices) expect(dev.networkIds).toContain('n1');
-  });
-
-  it('makes the first router the gateway and wires the other two in like devices', () => {
-    const d = buildDesign(campus());
-    const gwAddr = d.addresses.filter((a) => a.mode === 'gateway');
-    expect(gwAddr).toHaveLength(1);
-    expect(gwAddr[0].device).toBe('R1');
-    for (const spare of ['R2', 'R3']) {
-      const a = d.addresses.find((x) => x.device === spare);
-      expect(a?.mode).toBe('static');
-      expect(a?.ip).not.toBe('');
-      expect(d.links.some((l) => l.from.device === spare || l.to.device === spare)).toBe(true);
-    }
-    // every end device is cabled
-    for (const name of ['PC1', 'PC2', 'PC3', 'PC4', 'LAP1', 'LAP2', 'PRN1', 'PRN2']) {
-      expect(d.links.some((l) => l.from.device === name || l.to.device === name)).toBe(true);
+    expect(d.devices.filter((x) => x.category === 'router')).toHaveLength(3);
+    const gw = d.addresses.filter((a) => a.mode === 'gateway');
+    expect(gw.map((a) => a.device).sort()).toEqual(['R1', 'R2', 'R3']);
+    expect(d.subnets.filter((s) => s.type === 'LAN' && s.gateway).length).toBeGreaterThanOrEqual(3);
+    for (const dev of d.devices) {
+      expect(d.links.some((l) => l.from.device === dev.name || l.to.device === dev.name)).toBe(true);
     }
   });
 
-  it('spare routers get a default route to the LAN gateway and a real interface config', () => {
+  it('spreads switches and end devices evenly over the three routers', () => {
+    const d = buildDesign(campus());
+    const lanOf = (name: string): string => d.devices.find((x) => x.name === name)!.networkIds[0];
+    const swLans = ['SW1', 'SW2', 'SW3', 'SW4'].map(lanOf);
+    expect(new Set(swLans).size).toBe(3);
+    const pcLans = ['PC1', 'PC2', 'PC3', 'PC4'].map(lanOf);
+    expect(new Set(pcLans).size).toBe(3);
+  });
+
+  it('every router has routes to every other LAN', () => {
     const r = buildAll(campus());
     expect(r.errors).toEqual([]);
-    const d = r.design;
-    for (const spare of ['R2', 'R3']) {
-      const def = d.routes.find((x) => x.device === spare && x.destination === '0.0.0.0');
-      expect(def?.nextHop).toBe(d.subnets[0].gateway);
-      const cfg = r.configs.find((c) => c.hostname === spare)!;
-      expect(cfg.lines.some((l) => l.cmd.trim().startsWith('ip address 10.'))).toBe(true);
-      expect(cfg.lines.some((l) => l.cmd.trim() === 'no shutdown')).toBe(true);
+    const lanCount = r.design.subnets.filter((s) => s.type === 'LAN' && s.gateway).length;
+    for (const g of ['R1', 'R2', 'R3']) {
+      expect(r.design.routes.filter((x) => x.device === g && x.destination !== '0.0.0.0').length).toBeGreaterThanOrEqual(lanCount - 1);
+      expect(r.configs.find((c) => c.hostname === g)).toBeDefined();
     }
   });
 
-  it('invents "My LAN" when the project has no networks at all', () => {
+  it('uses direct /30 router links when the routers have enough ports', () => {
+    const p = campus();
+    p.devices = p.devices.map((x) => (x.category === 'router' ? { ...x, model: '2911' } : x));
+    const d = buildDesign(p);
+    expect(d.messages.filter((m) => m.level === 'error')).toEqual([]);
+    expect(d.links.filter((l) => l.kind === 'wan')).toHaveLength(2);
+  });
+
+  it('invents "My LAN" for a single router with no networks', () => {
     const p = campus();
     p.networks = [];
+    p.devices = p.devices.map((x) => (x.category === 'router' ? { ...x, quantity: 1 } : x));
     const d = buildDesign(p);
     expect(d.messages.filter((m) => m.level === 'error')).toEqual([]);
     expect(d.networks.some((n) => n.type === 'LAN' && n.name === 'My LAN')).toBe(true);
-    expect(d.devices.length).toBe(15);
   });
 
   it('spreads gateways over several LANs instead of erroring', () => {
