@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { moveDevice } from '../utils/move';
 import { autoNetworks } from '../utils/autonets';
 import type { ReactElement } from 'react';
@@ -10,12 +10,14 @@ import { ConfigsTab } from '../components/tabs/ConfigsTab';
 import { HardwareTab } from '../components/tabs/HardwareTab';
 import { IpPlanTab } from '../components/tabs/IpPlanTab';
 import { MatrixTab } from '../components/tabs/MatrixTab';
-import { TopologyCanvas } from '../components/TopologyCanvas';
 import type { CanvasEdits } from '../components/TopologyCanvas';
+
+const TopologyCanvas = lazy(() => import('../components/TopologyCanvas').then((m) => ({ default: m.TopologyCanvas })));
 import { PingWhy } from '../components/PingWhy';
 import { Builder } from '../components/Builder';
 import { useDesign } from '../hooks/useDesign';
 import type { Project } from '../types/project';
+import { loadDesign, projectFromJson, saveDesign } from '../utils/persist';
 
 const TABS = [
   { id: 'topology', label: 'Drawing' },
@@ -50,12 +52,16 @@ type Snap = { project: Project; drawn: Project | null };
 
 const NOTHING: Project = { name: '', baseBlock: '10.0.0.0/16', networks: [], devices: [] };
 
+const RESTORED = loadDesign();
+
 export default function Home(): ReactElement {
-  const [project, setProject] = useState<Project>(SAMPLE);
-  const [drawn, setDrawn] = useState<Project | null>(SAMPLE_AUTO.project);
-  const [dirty, setDirty] = useState(false);
-  const [autoNotes, setAutoNotes] = useState<string[]>(SAMPLE_AUTO.notes);
-  const [isSample, setIsSample] = useState(true);
+  const [project, setProject] = useState<Project>(RESTORED ? RESTORED.project : SAMPLE);
+  const [drawn, setDrawn] = useState<Project | null>(RESTORED ? RESTORED.drawn : SAMPLE_AUTO.project);
+  const [dirty, setDirty] = useState(Boolean(RESTORED?.dirty));
+  const [autoNotes, setAutoNotes] = useState<string[]>(RESTORED ? [] : SAMPLE_AUTO.notes);
+  const [isSample, setIsSample] = useState(!RESTORED);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [revealKey, setRevealKey] = useState(0);
   const [tab, setTab] = useState<TabId>('topology');
   const [past, setPast] = useState<Snap[]>([]);
@@ -93,6 +99,30 @@ export default function Home(): ReactElement {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useEffect(() => {
+    if (!isSample) saveDesign({ project, drawn, dirty });
+  }, [project, drawn, dirty, isSample]);
+
+  const importFile = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    try {
+      const p = projectFromJson(await file.text());
+      remember();
+      setProject(p);
+      setDrawn(p);
+      setAutoNotes([]);
+      setDirty(false);
+      setIsSample(false);
+      setImportError(null);
+      setRevealKey((k) => k + 1);
+      setTab('topology');
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : 'Could not open this file.');
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
 
   const edit = (next: Project): void => {
     setProject(next);
@@ -153,6 +183,12 @@ export default function Home(): ReactElement {
           <button type="button" className="draw-btn" onClick={draw} disabled={project.devices.length === 0}>
             Draw my network
           </button>
+          <div className="open-row">
+            <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
+            <button type="button" className="chip" onClick={() => fileRef.current?.click()} title="Open a design you saved with Download, JSON">Open saved design (JSON)</button>
+            <span className="hint">Your work is also kept in this browser automatically.</span>
+          </div>
+          {importError ? <div className="error" role="alert"><strong>Could not open the file.</strong> {importError}</div> : null}
         </aside>
 
         <main className="panel result">
@@ -207,7 +243,11 @@ export default function Home(): ReactElement {
                 <ExportBar result={result} showTopology={() => setTab('topology')} />
               </div>
               <section className="tabpanel" key={tab}>
-                {tab === 'topology' && <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} />}
+                {tab === 'topology' && (
+                  <Suspense fallback={<div className="canvas panel" aria-busy="true" />}>
+                    <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} />
+                  </Suspense>
+                )}
                 {tab === 'topology' && <PingWhy design={result.design} matrix={result.matrix} />}
                 {tab === 'ip' && <IpPlanTab design={result.design} />}
                 {tab === 'configs' && <ConfigsTab configs={result.configs} />}
