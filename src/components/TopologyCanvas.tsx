@@ -1,5 +1,7 @@
 import {
   BaseEdge,
+  EdgeLabelRenderer,
+  useViewport,
   Background,
   Controls,
   getStraightPath,
@@ -109,7 +111,24 @@ function PortEdge(props: EdgeProps): ReactElement {
     ty -= uy * ICON_R;
   }
   const [path] = getStraightPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty });
-  return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />;
+  const { zoom } = useViewport();
+  const ports = (props.data as { ports?: string[] } | undefined)?.ports;
+  // port names near each end of the cable, like the labels PT can show; hidden when too small to read
+  const show = ports && ports.length === 2 && len > 110 && zoom >= 0.45;
+  const at = (t: number): { x: number; y: number } => ({ x: sx + (tx - sx) * t, y: sy + (ty - sy) * t });
+  const a = at(0.2);
+  const b = at(0.8);
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />
+      {show ? (
+        <EdgeLabelRenderer>
+          <span className="port-label" style={{ transform: `translate(-50%, -50%) translate(${a.x}px, ${a.y}px)` }}>{ports[0]}</span>
+          <span className="port-label" style={{ transform: `translate(-50%, -50%) translate(${b.x}px, ${b.y}px)` }}>{ports[1]}</span>
+        </EdgeLabelRenderer>
+      ) : null}
+    </>
+  );
 }
 
 const edgeTypes = { port: PortEdge };
@@ -162,7 +181,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         deletable: e.manual === true,
         selectable: e.manual === true,
         ariaLabel: `${e.source} to ${e.target}: ${e.label}, ${e.cable}`,
-        data: { dashed: st.dash !== undefined, core: e.kind !== 'access' },
+        data: { dashed: st.dash !== undefined, core: e.kind !== 'access', ports: e.label.split(' | ') },
         style: { stroke: st.color, strokeWidth: st.width ?? 2, strokeDasharray: st.dash },
         markerStart: { type: MarkerType.ArrowClosed, color: LINK_UP, width: 14, height: 14 },
         markerEnd: { type: MarkerType.ArrowClosed, color: LINK_UP, width: 14, height: 14 },
