@@ -2,7 +2,7 @@
 
 ## Setup
 ```
-npm install
+npm ci
 npm run dev      # local dev server
 npm test         # engine unit + property tests
 npm run lint
