@@ -38,19 +38,24 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
   const id = useId();
   const selected = options.findIndex((o) => o.value === value);
 
-  const show = (): void => {
+  const place = (): typeof pos | null => {
     const r = btn.current?.getBoundingClientRect();
-    if (!r) return;
+    if (!r) return null;
     const room = window.innerHeight - r.bottom - 12;
     const above = r.top - 12;
     const flip = room < 160 && above > room;
     const maxHeight = Math.max(120, Math.min(320, flip ? above : room));
-    setPos({
-      top: flip ? Math.max(8, r.top - Math.min(maxHeight, options.length * 36 + 8) - 4) : r.bottom + 4,
+    return {
+      top: flip ? Math.max(8, r.top - Math.min(maxHeight, options.length * 44 + 8) - 4) : r.bottom + 4,
       ...(alignRight ? { right: Math.max(8, window.innerWidth - r.right) } : { left: Math.max(8, Math.min(r.left, window.innerWidth - Math.max(r.width, 160) - 8)) }),
       minWidth: r.width,
       maxHeight,
-    });
+    };
+  };
+  const show = (): void => {
+    const p = place();
+    if (!p) return;
+    setPos(p);
     setActive(selected >= 0 ? selected : 0);
     setOpen(true);
   };
@@ -67,26 +72,29 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
 
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent): void => {
+    const away = (e: Event): void => {
       const t = e.target as Node;
       if (!btn.current?.contains(t) && !list.current?.contains(t)) setOpen(false);
-    };
-    const move = (e: Event): void => {
-      if (e.target instanceof Node && list.current?.contains(e.target)) return;
-      setOpen(false);
     };
     const esc = (e: globalThis.KeyboardEvent): void => {
       if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', away);
+    // The page may scroll or resize (a phone's address bar, a rotation): follow the button instead of closing.
+    const follow = (e: Event): void => {
+      if (e.target instanceof Node && list.current?.contains(e.target)) return;
+      const p = place();
+      if (p) setPos(p);
+      else setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', esc);
-    window.addEventListener('resize', move);
-    window.addEventListener('scroll', move, true);
+    window.addEventListener('resize', follow);
+    window.addEventListener('scroll', follow, true);
     return () => {
-      document.removeEventListener('mousedown', away);
+      document.removeEventListener('pointerdown', away);
       document.removeEventListener('keydown', esc);
-      window.removeEventListener('resize', move);
-      window.removeEventListener('scroll', move, true);
+      window.removeEventListener('resize', follow);
+      window.removeEventListener('scroll', follow, true);
     };
   }, [open]);
 
@@ -153,7 +161,6 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
               title={o.title}
               className={i === active ? 'dd-opt active' : 'dd-opt'}
               onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(i)}
             >
               {o.label}
