@@ -22,6 +22,8 @@ export const AREA_DEVICES: { category: Category; model: string; label: string }[
   { category: 'printer', model: 'Printer-PT', label: 'Printer' },
   { category: 'ipphone', model: '7960', label: 'IP phone' },
   { category: 'ap', model: 'AccessPoint-PT', label: 'Access point' },
+  { category: 'camera', model: 'IP-Camera', label: 'IP camera' },
+  { category: 'sensor', model: 'Smart-Sensor', label: 'Smart sensor' },
   { category: 'other', model: 'WiredEndDevice-PT', label: 'Other wired device' },
 ];
 
@@ -39,6 +41,8 @@ const clamp = (n: number, lo: number, hi: number): number => (Number.isFinite(n)
 export interface AreasOptions {
   /** Give the top router a link to the internet (needs a free Gigabit port; skipped with a note when there is none). */
   internet?: boolean;
+  /** Use a Cisco 819HGW home gateway (Wi-Fi router) instead of a 2911 when one router is enough (1-2 areas). */
+  homeGateway?: boolean;
 }
 
 export interface AreasResult {
@@ -105,7 +109,7 @@ export function areasProject(name: string, baseBlock: string, areasIn: Area[], o
     const nets = [...own];
     if (wanIds.length) nets.push(wanIds[e]);
     else if (internetId) nets.push(internetId);
-    devices.push({ id: id('d'), category: 'router', model: '2911', quantity: 1, networks: nets });
+    devices.push({ id: id('d'), category: 'router', model: options.homeGateway && edges === 1 ? '819HGW' : '2911', quantity: 1, networks: nets });
   }
   if (edges > 1) devices.push({ id: id('d'), category: 'router', model: '2911', quantity: 1, networks: internetId ? [...wanIds, internetId] : [...wanIds] });
   areas.forEach((a, i) => {
