@@ -423,6 +423,24 @@ export const CATALOG: CatalogModel[] = [
     note: 'A wired IP camera. Packet Tracer has no IP camera template in this tool, so the .pkt file holds a generic wired end device with this name (CAM1, CAM2...). Rename or swap it for a real PT camera if you want. One FastEthernet0 port.',
   },
   {
+    id: 'Smartphone-WiFi',
+    category: 'smartphone',
+    label: 'Smartphone (Wi-Fi only)',
+    ptName: 'WiredEndDevice-PT',
+    ports: ['Wireless0'],
+    evidence: 'recalled',
+    note: 'UNVERIFIED. A smartphone joins the network only through an access point. Packet Tracer has a Smartphone-PT device (name recalled, not checked in your Packet Tracer). The .pkt file holds a generic end device with this name and no cable; add the real smartphone in PT and set its Wi-Fi (SSID of the access point) by hand.',
+  },
+  {
+    id: 'Tablet-WiFi',
+    category: 'tablet',
+    label: 'Tablet (Wi-Fi only)',
+    ptName: 'WiredEndDevice-PT',
+    ports: ['Wireless0'],
+    evidence: 'recalled',
+    note: 'UNVERIFIED. A tablet joins the network only through an access point. Packet Tracer has a Tablet PC device (name recalled, not checked in your Packet Tracer). The .pkt file holds a generic end device with this name and no cable; add the real tablet in PT and set its Wi-Fi by hand.',
+  },
+  {
     id: 'Smart-Sensor',
     category: 'sensor',
     label: 'Smart sensor (wired)',
@@ -491,6 +509,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   ap: 'Access point',
   camera: 'IP camera',
   sensor: 'Smart sensor',
+  smartphone: 'Smartphone (Wi-Fi)',
+  tablet: 'Tablet (Wi-Fi)',
   other: 'Other end device',
 };
 
@@ -507,6 +527,8 @@ export const CATEGORIES: Category[] = [
   'ap',
   'camera',
   'sensor',
+  'smartphone',
+  'tablet',
   'other',
 ];
 
