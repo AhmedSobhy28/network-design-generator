@@ -85,7 +85,13 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
   }, [open]);
 
   useEffect(() => {
-    if (open) list.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+    // keep the active option visible by scrolling only the list, never the page
+    const ul = list.current;
+    const el = open ? ul?.querySelector<HTMLElement>('[data-active="true"]') : null;
+    if (ul && el) {
+      if (el.offsetTop < ul.scrollTop) ul.scrollTop = el.offsetTop;
+      else if (el.offsetTop + el.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = el.offsetTop + el.offsetHeight - ul.clientHeight;
+    }
   }, [open, active]);
 
   const onKey = (e: KeyboardEvent): void => {
