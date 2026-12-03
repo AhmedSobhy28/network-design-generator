@@ -78,3 +78,6 @@ tbody tr:hover { background: color-mix(in srgb, var(--primary) 6%, transparent);
 .export-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
 .export-bar .label { margin: 0 6px 0 0; }
 .export-error { color: var(--danger); font-size: 12px; }
+.layout > * { min-width: 0; }
+.result { min-width: 0; }
+.hw-card > svg { flex: 0 0 52px; width: 52px; height: 52px; }
