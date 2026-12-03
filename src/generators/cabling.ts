@@ -1,53 +1,55 @@
-import type { Device, NetworkDesign } from '../types/network';
-import { isRoutedLink, linkVlans, portCount } from './ios';
-
-export type CableType = 'Copper straight-through' | 'Copper cross-over';
+import { shortPort } from '../engine/catalog';
+import type { Cable, Design } from '../types/project';
 
 export interface CablingRow {
+  n: number;
   from: string;
-  /** Port label exactly as in the link, e.g. 'Gi0/1' or the range 'Fa0/1-14' */
   fromPort: string;
   to: string;
   toPort: string;
-  cable: CableType;
-  /** Number of physical cables the row stands for (a range such as 'Fa0/1-14' is 14) */
-  cables: number;
-  /** Comma-separated VLAN ids: the access VLAN, the trunk allowed list, or "routed" */
-  vlans: string;
+  cable: Cable;
+  network: string;
+  note: string;
 }
 
-/**
- * Classic Packet Tracer pinout classes: switches (MDI-X) versus everything
- * else (routers, firewalls, PCs, servers, printers are MDI).
- * Same class => cross-over, different class => straight-through.
- */
-function pinoutClass(d: Device | undefined): 'switch' | 'host' | 'unknown' {
-  if (!d) return 'unknown';
-  return d.kind === 'switch' || d.kind === 'l3switch' ? 'switch' : 'host';
+const CABLE_HELP: Record<Cable, string> = {
+  'Copper straight-through': 'Unlike devices (host or router to switch).',
+  'Copper cross-over': 'Like devices (switch to switch, router to router, router to firewall).',
+  'Serial DCE': 'Serial link. Pick the DCE cable and start at the DCE device; the other end becomes DTE.',
+  Console: 'Rollover cable from a PC RS 232 port to the Console port. Only needed to configure by terminal.',
+};
+
+export function cableHelp(cable: Cable): string {
+  return CABLE_HELP[cable];
 }
 
-function cableFor(a: Device | undefined, b: Device | undefined): CableType {
-  const x = pinoutClass(a);
-  const y = pinoutClass(b);
-  if (x === 'unknown' || y === 'unknown') return 'Copper straight-through';
-
-  return x === y ? 'Copper cross-over' : 'Copper straight-through';
-}
-
-export function buildCablingTable(design: NetworkDesign): CablingRow[] {
-  const byId = new Map<string, Device>(design.devices.map((d): [string, Device] => [d.id, d]));
-  return design.links.map((link): CablingRow => {
-    const a = byId.get(link.from.device);
-    const b = byId.get(link.to.device);
-    const routed = a && b ? isRoutedLink(design, link, a, b) : link.kind === 'routed';
+/** One row per physical cable, in the order Packet Tracer users connect them: infrastructure first, then hosts. */
+export function buildCablingTable(design: Design): CablingRow[] {
+  const rank = (k: string): number => (k === 'wan' ? 0 : k === 'uplink' ? 1 : 2);
+  const sorted = [...design.links].sort((a, b) => rank(a.kind) - rank(b.kind));
+  return sorted.map((l, i) => {
+    const net = design.networks.find((n) => n.id === l.networkId)?.name ?? '';
+    let note = '';
+    if (l.cable === 'Serial DCE') {
+      const dte = l.dce === l.from.device ? l.to.device : l.from.device;
+      note = `Start the cable at ${l.dce} (DCE, set "clock rate 64000"); ${dte} is DTE.`;
+    } else if (l.kind === 'uplink') {
+      note = 'Uplink';
+    }
     return {
-      from: a?.name ?? link.from.device,
-      fromPort: link.from.port,
-      to: b?.name ?? link.to.device,
-      toPort: link.to.port,
-      cable: cableFor(a, b),
-      cables: Math.max(portCount(link.from.port), portCount(link.to.port)),
-      vlans: routed ? 'routed' : linkVlans(design, link).join(','),
+      n: i + 1,
+      from: l.dce && l.dce !== l.from.device ? l.to.device : l.from.device,
+      fromPort: l.dce && l.dce !== l.from.device ? l.to.port : l.from.port,
+      to: l.dce && l.dce !== l.from.device ? l.from.device : l.to.device,
+      toPort: l.dce && l.dce !== l.from.device ? l.from.port : l.to.port,
+      cable: l.cable,
+      network: net,
+      note,
     };
   });
+}
+
+/** Port label for diagrams: "Gi0/0". */
+export function portLabel(port: string): string {
+  return shortPort(port);
 }
