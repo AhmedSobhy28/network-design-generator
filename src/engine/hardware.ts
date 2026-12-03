@@ -18,8 +18,8 @@
  * - ISR 4321 / ISR 4331 throughput and onboard port counts. The tiers below
  *   use them as "typical branch router" classes only.
  * - Cisco Secure Firewall 1010 / 1120 throughput and port counts.
- * - Packet Tracer model availability varies by PT version. The 2911, 2960,
- *   3560 and ASA 5506 names are the classic PT models.
+ * - Packet Tracer model availability varies by PT version. The ISR 4331, 2960-24TT,
+ *   3650-24PS and ASA 5506-X names are the models used in the generated design.
  * - Exact C9200L PoE variants and orderable SKUs. Check Cisco's current
  *   ordering guide before buying.
  */
@@ -60,7 +60,7 @@ function routerRecommendation(
   const quantity = Math.max(1, fromTopology);
   let model: string;
   let tier: string;
-  const ptModel = 'Cisco 2911';
+  const ptModel = 'Cisco ISR 4331 (the model drawn in this design)';
   if (endpoints <= 100) {
     model = 'Cisco ISR 1100 (C1111-8P)';
     tier = 'a small-branch ISR 1100, which does routing, NAT and ACLs with ample headroom (about 1.67 Gbps IMIX per the datasheet)';
@@ -141,7 +141,7 @@ function coreRecommendation(
         `Mode is roas, so the router does inter-VLAN routing and the core only needs layer 2. ` +
         `It needs ${downlinks} ports (1 router uplink, ${accessCount} access switches, ` +
         `${serverCount} servers), or ${portsNeeded} with 20% spare, so a ${portLabel}-port Catalyst 1000 fits. ` +
-        `Packet Tracer equivalent: Catalyst 2960.`,
+        `Packet Tracer equivalent: Catalyst 2960-24TT (the model drawn in this design).`,
     };
   }
   return {
@@ -153,7 +153,7 @@ function coreRecommendation(
       `That needs a layer 3 switch such as the Catalyst 9200L. It needs ${downlinks} ports ` +
       `(1 router uplink, ${accessCount} access switches, ${serverCount} servers), or ` +
       `${portsNeeded} with 20% spare, so a ${portLabel}-port model fits. ` +
-      `Packet Tracer equivalent: Catalyst 3560 (or 3650).`,
+      `Packet Tracer equivalent: Catalyst 3650-24PS (the model drawn in this design).`,
   };
 }
 
