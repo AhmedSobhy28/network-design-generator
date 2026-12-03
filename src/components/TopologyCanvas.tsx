@@ -362,7 +362,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
       >
         <FullGraphExporter />
         <Background color="#1F2A44" gap={22} />
-        <Controls showInteractive={false} />
+        <Controls showInteractive={false} position="top-right" orientation="horizontal" />
       </ReactFlow>
       </div>
       {edits ? <p className="hint canvas-hint">Drag a device to move it. Drag from the small dot under a device onto another device to add a cable. Click a cable you added and press Delete to remove it.</p> : null}
