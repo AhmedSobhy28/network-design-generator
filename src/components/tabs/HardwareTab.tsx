@@ -20,7 +20,9 @@ function kindOf(role: string): DeviceKind {
 }
 
 export function HardwareTab({ design }: { design: Design }): ReactElement {
-  const unverified = CATALOG.filter((m) => m.evidence === 'recalled' && design.devices.some((d) => d.model === m.id));
+  const used = CATALOG.filter((m) => design.devices.some((d) => d.model === m.id));
+  const unverified = used.filter((m) => m.evidence === 'recalled');
+  const userConfirmed = used.filter((m) => m.evidence === 'pt-user');
   return (
     <div className="hw-grid">
       {design.hardware.map((h, i) => (
@@ -37,8 +39,11 @@ export function HardwareTab({ design }: { design: Design }): ReactElement {
         </article>
       ))}
       <p className="note wide">
+        {userConfirmed.length > 0
+          ? `${userConfirmed.map((m) => m.label).join(', ')}: name confirmed in your own Packet Tracer (your screenshots). `
+          : ''}
         Model names come from the Packet Tracer device catalog. Port names for {unverified.length > 0 ? unverified.map((m) => m.label).join(', ') : 'every model used here'}{' '}
-        {unverified.length > 0 ? 'are recalled, not confirmed: check the Physical tab of the device in Packet Tracer.' : 'match the catalog.'}
+        {unverified.length > 0 ? 'are recalled, not confirmed: check the Physical tab of the device in Packet Tracer.' : 'match the catalog or are confirmed above.'}
       </p>
     </div>
   );
