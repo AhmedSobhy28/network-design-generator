@@ -47,7 +47,28 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
       const name = (ext: string): string => ex.exportFilename(result.design, date, ext);
       const text = (s: string, type: string): Blob => new Blob([s], { type });
       if (kind === 'zip') ex.downloadBlob(await ex.exportZip(bundle), name('zip'));
-      if (kind === 'pdf') ex.downloadBlob(ex.exportPdf(bundle), name('pdf'));
+      if (kind === 'pdf') {
+        let drawing: { dataUrl: string; width: number; height: number } | undefined;
+        try {
+          showTopology();
+          await new Promise((r) => window.setTimeout(r, 400));
+          const full = getFullGraphExporter();
+          if (full) {
+            const blob = await full(1.5);
+            const bmp = await createImageBitmap(blob);
+            const dataUrl = await new Promise<string>((res, rej) => {
+              const fr = new FileReader();
+              fr.onload = () => res(String(fr.result));
+              fr.onerror = () => rej(new Error('read'));
+              fr.readAsDataURL(blob);
+            });
+            drawing = { dataUrl, width: bmp.width, height: bmp.height };
+          }
+        } catch {
+          drawing = undefined; // the report still has every table and config
+        }
+        ex.downloadBlob(ex.exportPdf(bundle, drawing), name('pdf'));
+      }
       if (kind === 'pkt') {
         const { bytes, result } = await ex.exportPkt(bundle, ex.fetchLoader(import.meta.env.BASE_URL));
         ex.downloadBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name('pkt'));
