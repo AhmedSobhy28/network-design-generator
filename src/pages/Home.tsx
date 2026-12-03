@@ -3,6 +3,7 @@ import { moveDevice } from '../utils/move';
 import { autoNetworks } from '../utils/autonets';
 import type { ReactElement } from 'react';
 
+import { Dropdown } from '../components/Dropdown';
 import { ExportBar } from '../components/ExportBar';
 import { CablingTab } from '../components/tabs/CablingTab';
 import { ConfigsTab } from '../components/tabs/ConfigsTab';
@@ -184,15 +185,14 @@ export default function Home(): ReactElement {
                     {t.label}
                   </button>
                 ))}
-                <select
-                  aria-label="More tabs"
+                <Dropdown
+                  label="More tabs"
                   className={MORE_TABS.some((t) => t.id === tab) ? 'tab more active' : 'tab more'}
-                  value={MORE_TABS.some((t) => t.id === tab) ? tab : ''}
-                  onChange={(e) => { if (e.target.value) setTab(e.target.value as TabId); }}
-                >
-                  <option value="">More…</option>
-                  {MORE_TABS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
+                  buttonText={MORE_TABS.find((t) => t.id === tab)?.label ?? 'More…'}
+                  value={MORE_TABS.some((t) => t.id === tab) ? tab : undefined}
+                  options={MORE_TABS.map((t) => ({ value: t.id, label: t.label }))}
+                  onChange={(v) => setTab(v as TabId)}
+                />
                 <span className="tab-spacer" />
                 <ExportBar result={result} showTopology={() => setTab('topology')} />
               </div>
