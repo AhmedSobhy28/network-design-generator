@@ -76,7 +76,7 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   // devices hangs below it. Gateways share one row (the hub of the router links in the middle),
   // and "top" nodes - the internet cloud and the meeting-point switch that joins routers - sit
   // on a row above, centered over what they connect. No line then crosses another device.
-  const isGw = (id: string): boolean => {
+  const isGate = (id: string): boolean => {
     const d = byName.get(id);
     return !!d && isGateway(d.category) && !(d.auto && id.startsWith('ISP'));
   };
@@ -85,10 +85,19 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     nbrs.set(e.source, [...(nbrs.get(e.source) ?? []), e.target]);
     nbrs.set(e.target, [...(nbrs.get(e.target) ?? []), e.source]);
   }
+  // A central router: it only touches other routers (two or more of them), no switch, no end
+  // device. It sits on the top row, centred over the routers it joins, like a hub.
+  const isCore = (id: string): boolean => {
+    if (!isGate(id)) return false;
+    const ns = nbrs.get(id) ?? [];
+    return ns.length >= 2 && ns.every((x) => isGate(x));
+  };
+  const isGw = (id: string): boolean => isGate(id) && !isCore(id);
   const isTop = (id: string): boolean => {
     const d = byName.get(id);
     if (!d) return false;
     if (d.auto && id.startsWith('ISP')) return true;
+    if (isCore(id)) return true;
     // an auto switch whose neighbours are all gateways is the routers' meeting point
     const ns = nbrs.get(id) ?? [];
     return d.auto === true && d.category === 'switch' && ns.length > 0 && ns.every(isGw);
@@ -174,7 +183,7 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     const xs = ns.map((x) => xOf.get(x)!);
     const sorted = [...xs].sort((p, q) => p - q);
     // median neighbour: the middle router sits straight under the meeting-point switch
-    xOf.set(t, sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 0);
+    xOf.set(t, sorted.length ? (isCore(t) ? (sorted[0] + sorted[sorted.length - 1]) / 2 : sorted[Math.floor((sorted.length - 1) / 2)]) : 0);
     level.set(t, -1);
   }
   // two top nodes (internet cloud and meeting-point switch) must not land on top of each other
