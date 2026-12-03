@@ -95,11 +95,11 @@ export interface ReviewResult {
  * POST one generateContent request. Throws ModelUnavailableError when this model id is
  * gone (so the caller tries the next candidate), a plain Error with the status otherwise.
  */
-export async function generateReview(key: string, model: string, prompt: string, fetchFn: FetchFn = fetch): Promise<ReviewResult> {
+export async function generateReview(key: string, model: string, prompt: string, fetchFn: FetchFn = fetch, json = false): Promise<ReviewResult> {
   const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId(model))}:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], ...(json ? { generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } } : {}) }),
   });
   if (!res.ok) {
     const body = (await res.text()).slice(0, 300);
@@ -111,4 +111,22 @@ export async function generateReview(key: string, model: string, prompt: string,
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
   if (!text) throw new Error('Gemini returned an empty answer. Try again.');
   return { text, model: modelId(model) };
+}
+
+/**
+ * Asks Gemini with the model fallback the review tab uses: the newest listed flash first,
+ * then the known names. Throws a plain Error with a beginner message when nothing answers.
+ */
+export async function askGemini(key: string, prompt: string, json = false, fetchFn: FetchFn = fetch): Promise<ReviewResult> {
+  const listed = await listModels(key, fetchFn);
+  for (const model of candidateModels(listed)) {
+    try {
+      return await generateReview(key, model, prompt, fetchFn, json);
+    } catch (err) {
+      if (err instanceof ModelUnavailableError) continue;
+      if (err instanceof TypeError) throw new Error('Could not reach Google. Check your internet connection and try again.', { cause: err });
+      throw err;
+    }
+  }
+  throw new Error('None of the Gemini models this app knows answered. Google may have renamed them again.');
 }
