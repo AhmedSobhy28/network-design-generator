@@ -4,11 +4,13 @@ import type { Cable, Category } from '../types/project';
  * How well a model entry is backed:
  * - "docs": model name and port names match the Packet Tracer MCP device catalog
  *   (mats2208.github.io/MCP-Packet-Tracer) and, for cables, the Packet Tracer help.
- * - "recalled": model exists in Packet Tracer but the port layout comes from the
- *   common default and was not confirmed against a source. Check the device's
- *   Physical tab in Packet Tracer.
+ * - "pt-user": the model name was seen in the user's own Packet Tracer
+ *   (screenshots of his device list, Dec 3 2026). Port layouts at this level are
+ *   NOT confirmed unless the note says so.
+ * - "recalled": the port layout comes from the common default and was not
+ *   confirmed against a source. Check the device's Physical tab in Packet Tracer.
  */
-export type Evidence = 'docs' | 'recalled';
+export type Evidence = 'docs' | 'pt-user' | 'recalled';
 
 export interface SerialSupport {
   /** Module to install in Packet Tracer's Physical tab */
@@ -41,6 +43,16 @@ const g2Serial: SerialSupport = {
   module: 'HWIC-2T',
   slots: ['0/0', '0/1'],
   ports: ['Serial0/0/0', 'Serial0/0/1', 'Serial0/1/0', 'Serial0/1/1'],
+};
+const g1Serial: SerialSupport = {
+  module: 'WIC-2T',
+  slots: ['0/0', '0/1'],
+  ports: ['Serial0/0/0', 'Serial0/0/1', 'Serial0/1/0', 'Serial0/1/1'],
+};
+const xmSerial: SerialSupport = {
+  module: 'WIC-2T',
+  slots: ['0', '1'],
+  ports: ['Serial0/0', 'Serial0/1', 'Serial0/2', 'Serial0/3'],
 };
 const isr4kSerial: SerialSupport = {
   module: 'NIM-2T',
@@ -83,21 +95,142 @@ export const CATALOG: CatalogModel[] = [
     id: 'ISR4321',
     category: 'router',
     label: 'Cisco ISR 4321',
-    ptName: 'ISR4321',
+    ptName: '4321',
     ports: range('GigabitEthernet0/0/', 0, 1),
     serial: isr4kSerial,
     evidence: 'recalled',
-    note: 'Gigabit ports start at GigabitEthernet0/0/0 (docs). The count of 2 onboard ports is recalled, not confirmed. Serial needs a NIM-2T module.',
+    note: 'Name confirmed in your Packet Tracer (shows as "4321"). Port names GigabitEthernet0/0/0 up are recalled, not confirmed. Serial needs a NIM-2T module.',
   },
   {
     id: 'ISR4331',
     category: 'router',
     label: 'Cisco ISR 4331',
-    ptName: 'ISR4331',
+    ptName: '4331',
     ports: range('GigabitEthernet0/0/', 0, 1),
     serial: isr4kSerial,
     evidence: 'recalled',
-    note: 'Gigabit ports start at GigabitEthernet0/0/0 (docs). The count of 2 onboard ports is recalled, not confirmed. Serial needs a NIM-2T module.',
+    note: 'Name confirmed in your Packet Tracer (shows as "4331"). Port names GigabitEthernet0/0/0 up are recalled, not confirmed. Serial needs a NIM-2T module.',
+  },
+  {
+    id: '1841',
+    category: 'router',
+    label: 'Cisco 1841',
+    ptName: '1841',
+    ports: range('FastEthernet0/', 0, 1),
+    serial: g1Serial,
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. 2 FastEthernet ports and serial names are recalled, not confirmed. Serial needs a WIC-2T module.',
+  },
+  {
+    id: '2811',
+    category: 'router',
+    label: 'Cisco 2811',
+    ptName: '2811',
+    ports: range('FastEthernet0/', 0, 1),
+    serial: g2Serial,
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. 2 FastEthernet ports and serial names are recalled, not confirmed. Serial needs a HWIC-2T module.',
+  },
+  {
+    id: '2620XM',
+    category: 'router',
+    label: 'Cisco 2620XM',
+    ptName: '2620XM',
+    ports: ['FastEthernet0/0'],
+    serial: xmSerial,
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. 1 FastEthernet port (recalled), so it fits one LAN plus a serial link. Serial needs a WIC-2T module.',
+  },
+  {
+    id: '2621XM',
+    category: 'router',
+    label: 'Cisco 2621XM',
+    ptName: '2621XM',
+    ports: range('FastEthernet0/', 0, 1),
+    serial: xmSerial,
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. 2 FastEthernet ports and serial names are recalled, not confirmed. Serial needs a WIC-2T module.',
+  },
+  {
+    id: '819IOX',
+    category: 'router',
+    label: 'Cisco 819IOX',
+    ptName: '819IOX',
+    ports: range('GigabitEthernet0/', 0, 1),
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. The port names here are NOT confirmed: open the device\'s Config tab in Packet Tracer and compare before cabling.',
+  },
+  {
+    id: '819HGW',
+    category: 'router',
+    label: 'Cisco 819HGW',
+    ptName: '819HGW',
+    ports: range('GigabitEthernet0/', 0, 1),
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. The port names here are NOT confirmed: open the device\'s Config tab in Packet Tracer and compare before cabling.',
+  },
+  {
+    id: '829',
+    category: 'router',
+    label: 'Cisco 829',
+    ptName: '829',
+    ports: range('GigabitEthernet0/', 0, 1),
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. The port names here are NOT confirmed: open the device\'s Config tab in Packet Tracer and compare before cabling.',
+  },
+  {
+    id: '1240',
+    category: 'router',
+    label: 'Cisco 1240',
+    ptName: '1240',
+    ports: range('GigabitEthernet0/', 0, 1),
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. The port names here are NOT confirmed: open the device\'s Config tab in Packet Tracer and compare before cabling.',
+  },
+  {
+    id: 'IR1101',
+    category: 'router',
+    label: 'Cisco IR1101',
+    ptName: 'IR1101',
+    ports: range('GigabitEthernet0/', 0, 1),
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. The port names here are NOT confirmed: open the device\'s Config tab in Packet Tracer and compare before cabling.',
+  },
+  {
+    id: 'IR8340',
+    category: 'router',
+    label: 'Cisco IR8340',
+    ptName: 'IR8340',
+    ports: range('GigabitEthernet0/', 0, 1),
+    evidence: 'recalled',
+    note: 'Name confirmed in your Packet Tracer. The port names here are NOT confirmed: open the device\'s Config tab in Packet Tracer and compare before cabling.',
+  },
+  {
+    id: 'PT8200',
+    category: 'router',
+    label: 'PT8200 (empty chassis)',
+    ptName: 'PT8200',
+    ports: [],
+    evidence: 'pt-user',
+    note: 'Name confirmed in your Packet Tracer. An empty modular chassis: add network modules in the Physical tab before it can be cabled.',
+  },
+  {
+    id: 'PT-Router',
+    category: 'router',
+    label: 'PT-Router (empty chassis)',
+    ptName: 'PT-Router',
+    ports: [],
+    evidence: 'pt-user',
+    note: 'Name confirmed in your Packet Tracer. An empty customizable chassis: add network modules in the Physical tab before it can be cabled.',
+  },
+  {
+    id: 'PT-Empty-R',
+    category: 'router',
+    label: 'PT-Empty (empty chassis)',
+    ptName: 'PT-Empty',
+    ports: [],
+    evidence: 'pt-user',
+    note: 'Name confirmed in your Packet Tracer. An empty customizable chassis: add network modules in the Physical tab before it can be cabled.',
   },
   {
     id: '2960-24TT',
