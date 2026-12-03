@@ -254,7 +254,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
       return;
     }
     edits.onLink(from, to);
-    setNote({ kind: 'ok', text: `Cable added: ${from} ${r.portA} to ${to} ${r.portB} (${r.cable}).` });
+    setNote({ kind: r.warn ? 'warn' : 'ok', text: `Cable added: ${from} ${r.portA} to ${to} ${r.portB} (${r.cable}).${r.warn ? ` Note: ${r.warn}` : ''}` });
   };
 
   return (
