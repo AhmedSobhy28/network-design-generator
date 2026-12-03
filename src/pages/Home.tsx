@@ -9,6 +9,7 @@ import { HardwareTab } from '../components/tabs/HardwareTab';
 import { IpPlanTab } from '../components/tabs/IpPlanTab';
 import { MatrixTab } from '../components/tabs/MatrixTab';
 import { TopologyCanvas } from '../components/TopologyCanvas';
+import type { CanvasEdits } from '../components/TopologyCanvas';
 import { Builder } from '../components/Builder';
 import { useDesign } from '../hooks/useDesign';
 import type { Project } from '../types/project';
@@ -56,6 +57,18 @@ export default function Home(): ReactElement {
     setDirty(false);
     setRevealKey((k) => k + 1);
     setTab('topology');
+  };
+
+  const patchDrawn = (patch: Partial<Project>): void => {
+    setDrawn((d) => (d ? { ...d, ...patch } : d));
+    setProject((p) => ({ ...p, ...patch }));
+  };
+  const edits: CanvasEdits = {
+    onMove: (pos) => patchDrawn({ positions: { ...(drawn?.positions ?? {}), ...pos } }),
+    onLink: (a, b) => patchDrawn({ manualLinks: [...(drawn?.manualLinks ?? []), { a, b }] }),
+    onUnlink: (pairs) =>
+      patchDrawn({ manualLinks: (drawn?.manualLinks ?? []).filter((m) => !pairs.some((p) => (p.a === m.a && p.b === m.b) || (p.a === m.b && p.b === m.a))) }),
+    onResetLayout: () => patchDrawn({ positions: {} }),
   };
 
   const drawNow = (next: Project): void => {
@@ -136,7 +149,7 @@ export default function Home(): ReactElement {
                 <ExportBar result={result} showTopology={() => setTab('topology')} />
               </div>
               <section className="tabpanel" key={tab}>
-                {tab === 'topology' && <TopologyCanvas design={result.design} revealKey={revealKey} />}
+                {tab === 'topology' && <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} />}
                 {tab === 'ip' && <IpPlanTab design={result.design} />}
                 {tab === 'configs' && <ConfigsTab configs={result.configs} />}
                 {tab === 'matrix' && <MatrixTab rows={result.matrix} />}
