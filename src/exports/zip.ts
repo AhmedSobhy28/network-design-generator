@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import type { ExportBundle } from './types';
-import type { DeviceConfig, NetworkDesign } from '../types/network';
+import type { Design, DeviceConfig } from '../types/project';
 import { exportJson } from './json';
 import { cablingToCsv, matrixToCsv } from './csv';
 
@@ -13,6 +13,7 @@ export async function exportZip(bundle: ExportBundle): Promise<Blob> {
   zip.file('README.txt', buildReadme(bundle));
   zip.file('design.json', exportJson(bundle));
   zip.file('ip-plan.csv', buildIpPlanCsv(bundle.design));
+  zip.file('addresses.csv', buildAddressCsv(bundle.design));
   zip.file('cabling.csv', cablingToCsv(bundle.cabling));
   zip.file('connectivity.csv', matrixToCsv(bundle.matrix));
 
@@ -35,14 +36,14 @@ function buildReadme(bundle: ExportBundle): string {
     'Network Design Export',
     '=====================',
     '',
-    `Purpose: ${bundle.design.requirements.purpose}`,
-    `Mode: ${bundle.design.mode}`,
-    `Base block: ${bundle.design.requirements.baseBlock}`,
+    `Project: ${bundle.design.project.name}`,
+    `Base block: ${bundle.design.project.baseBlock}`,
     `Generated: ${date}`,
     '',
     'Contents:',
     '  design.json      - full design data',
-    '  ip-plan.csv      - VLANs and subnets',
+    '  ip-plan.csv      - networks and subnets',
+    '  addresses.csv    - address of every device',
     '  cabling.csv      - port-to-port cable plan',
     '  connectivity.csv - allowed/denied traffic matrix',
     '  configs/         - one configuration template per device (+ ALL.txt)',
@@ -54,26 +55,27 @@ function buildReadme(bundle: ExportBundle): string {
   ].join('\n');
 }
 
-/** Join a VLAN with its subnet row for the IP plan CSV. */
-function vlanSubnetRows(design: NetworkDesign): string[][] {
-  return design.vlans.map((vlan) => {
-    const subnet = design.subnets.find((s) => s.vlanId === vlan.id);
-    return [
-      String(vlan.id),
-      vlan.name,
-      subnet?.network ?? '',
-      subnet !== undefined ? `/${subnet.prefix}` : '',
-      subnet?.mask ?? '',
-      subnet?.gateway ?? '',
-    ];
-  });
+function toCsv(rows: string[][]): string {
+  return rows.map((row) => row.map((f) => (/[",\r\n]/.test(f) ? `"${f.replace(/"/g, '""')}"` : f)).join(',')).join('\r\n') + '\r\n';
 }
 
-/** CSV of VLANs and their subnets used by the zip archive. */
-function buildIpPlanCsv(design: NetworkDesign): string {
-  const header = ['vlanId', 'name', 'network', 'prefix', 'mask', 'gateway'];
-  const all = [header, ...vlanSubnetRows(design)];
-  return all.map((row) => row.map((f) => (/[",\r\n]/.test(f) ? `"${f.replace(/"/g, '""')}"` : f)).join(',')).join('\r\n') + '\r\n';
+/** CSV of the subnets used by the zip archive. */
+function buildIpPlanCsv(design: Design): string {
+  const header = ['name', 'type', 'vlan', 'network', 'prefix', 'mask', 'gateway', 'firstHost', 'lastHost', 'dhcpRange'];
+  const rows = design.subnets.map((s) => [
+    s.name, s.type, s.vlanId !== undefined ? String(s.vlanId) : '', s.network, String(s.prefix), s.mask, s.gateway ?? '',
+    s.firstHost, s.lastHost, s.dhcpRange ? `${s.dhcpRange.first}-${s.dhcpRange.last}` : '',
+  ]);
+  return toCsv([header, ...rows]);
+}
+
+/** CSV of every device address. */
+function buildAddressCsv(design: Design): string {
+  const header = ['device', 'network', 'ip', 'mask', 'mode', 'port'];
+  const rows = design.addresses.map((a) => [
+    a.device, design.networks.find((n) => n.id === a.networkId)?.name ?? '', a.ip, a.mask, a.mode, a.port ?? '',
+  ]);
+  return toCsv([header, ...rows]);
 }
 
 /** Render one device config with optional IOS-style "!" reason comments. */
