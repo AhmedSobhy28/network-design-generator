@@ -20,7 +20,7 @@ export interface NetworkInput {
   id: string;
   name: string;
   type: NetworkType;
-  /** LAN only: gateway hands out addresses to PCs and laptops by DHCP. Default true. */
+  /** LAN only: when true the gateway hands out addresses to PCs and laptops by DHCP. Default false: every device gets a fixed address from the plan, which keeps the table and ping plan concrete. */
   dhcp?: boolean;
   /** LAN only: hosts here cannot talk to the other internal networks. */
   isolated?: boolean;
