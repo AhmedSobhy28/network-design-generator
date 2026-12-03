@@ -3,18 +3,8 @@ import type { ExportBundle } from './types';
 /** Keys of ExportBundle in their stable serialisation order. */
 const BUNDLE_KEYS = ['design', 'configs', 'matrix', 'cabling', 'generatedAt'] as const;
 
-/** Top-level fields every NetworkDesign must contain. */
-const DESIGN_KEYS = [
-  'requirements',
-  'mode',
-  'vlans',
-  'subnets',
-  'devices',
-  'links',
-  'acls',
-  'hardware',
-  'messages',
-] as const;
+/** Top-level fields every Design must contain. */
+const DESIGN_KEYS = ['project', 'networks', 'devices', 'links', 'subnets', 'addresses', 'routes', 'hardware', 'messages'] as const;
 
 /**
  * Serialise a bundle to pretty JSON with a stable key order (top level and
@@ -83,8 +73,8 @@ export function parseBundleJson(text: string): ExportBundle {
       throw new Error(`Invalid bundle: "design" is missing required field "${key}".`);
     }
   }
-  if (!isRecord(obj.design.requirements)) {
-    throw new Error('Invalid bundle: "design.requirements" must be an object.');
+  if (!isRecord(obj.design.project)) {
+    throw new Error('Invalid bundle: "design.project" must be an object.');
   }
   for (const [field, item] of (['configs', 'matrix', 'cabling'] as const).flatMap((field) =>
     (obj[field] as unknown[]).map((item): [string, unknown] => [field, item]),
