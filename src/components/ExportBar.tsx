@@ -56,13 +56,29 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
           if (full) {
             const blob = await full(1.5);
             const bmp = await createImageBitmap(blob);
-            const dataUrl = await new Promise<string>((res, rej) => {
-              const fr = new FileReader();
-              fr.onload = () => res(String(fr.result));
-              fr.onerror = () => rej(new Error('read'));
-              fr.readAsDataURL(blob);
-            });
-            drawing = { dataUrl, width: bmp.width, height: bmp.height };
+            let dataUrl: string;
+            let dw = bmp.width;
+            let dh = bmp.height;
+            if (bmp.width > 2200) {
+              // Keep the PDF small: a 7000px picture adds nothing on an A4 page.
+              dw = 2200;
+              dh = Math.round((bmp.height * 2200) / bmp.width);
+              const cv = document.createElement('canvas');
+              cv.width = dw;
+              cv.height = dh;
+              const ctx = cv.getContext('2d');
+              if (!ctx) throw new Error('canvas');
+              ctx.drawImage(bmp, 0, 0, dw, dh);
+              dataUrl = cv.toDataURL('image/png');
+            } else {
+              dataUrl = await new Promise<string>((res, rej) => {
+                const fr = new FileReader();
+                fr.onload = () => res(String(fr.result));
+                fr.onerror = () => rej(new Error('read'));
+                fr.readAsDataURL(blob);
+              });
+            }
+            drawing = { dataUrl, width: dw, height: dh };
           }
         } catch {
           drawing = undefined; // the report still has every table and config
