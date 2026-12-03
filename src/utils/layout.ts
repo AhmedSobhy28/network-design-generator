@@ -25,8 +25,8 @@ export interface GraphEdge {
 }
 
 /** Horizontal space between two leaf columns, vertical space between levels. */
-const X_GAP = 190;
-const Y_GAP = 170;
+const X_GAP = 140;
+const Y_GAP = 210;
 
 function short(port: string): string {
   return port.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').replace('Serial', 'Se');
