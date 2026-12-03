@@ -226,3 +226,30 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .dd-opt { padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .dd-opt.active { background: color-mix(in srgb, var(--primary) 22%, #0B1220); }
 .dd-opt[aria-selected='true'] { color: var(--primary); font-weight: 600; }
+
+/* Phones: big tap targets, no sideways page scroll, drawing that fits the screen. */
+@media (max-width: 700px) {
+  .shell { padding: 10px 10px 32px; }
+  .top { gap: 4px; margin-bottom: 10px; }
+  .panel { padding: 12px; }
+  .builder input:not([type='checkbox']), input.qty, .dd-btn, .chip, .tab, .icon-btn { min-height: 44px; font-size: 16px; }
+  .builder input:not([type='checkbox']) { padding: 8px 10px; }
+  .item-line { flex-wrap: wrap; gap: 8px; }
+  .item-line .dd-btn { flex: 1 1 calc(50% - 8px); }
+  .item-line .qty { flex: 1 1 calc(100% - 62px); width: auto; }
+  .x { width: 44px; height: 44px; flex: 0 0 44px; }
+  .tabs { gap: 8px; }
+  .stats li { padding: 6px 10px; }
+  .canvas { height: 62vh; min-height: 380px; display: flex; flex-direction: column; }
+  .canvas .react-flow { flex: 1 1 0; height: auto !important; min-height: 0; }
+  .canvas-actions { position: static; flex-wrap: wrap; padding: 8px; }
+  .canvas-actions .chip { min-height: 40px; padding: 4px 12px; }
+  .react-flow__controls-button { width: 40px; height: 40px; }
+  .table-wrap { max-height: none; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .code { max-height: 70vh; }
+  .why-pick { flex-wrap: wrap; }
+  .why-pick .dd-btn { flex: 1 1 120px; }
+  .dd-opt { padding: 13px 12px; font-size: 16px; }
+  .dd-list { max-width: calc(100vw - 16px); }
+  .react-flow__handle.plug { width: 18px; height: 18px; }
+}
