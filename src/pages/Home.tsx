@@ -58,6 +58,14 @@ export default function Home(): ReactElement {
     setTab('topology');
   };
 
+  const drawNow = (next: Project): void => {
+    setProject(next);
+    setDrawn(next);
+    setDirty(false);
+    setRevealKey((k) => k + 1);
+    setTab('topology');
+  };
+
   return (
     <div className="shell">
       <header className="top">
@@ -70,7 +78,7 @@ export default function Home(): ReactElement {
 
       <div className="layout">
         <aside>
-          <Builder value={project} onChange={edit} rowErrors={drawn ? result.rowErrors : undefined} />
+          <Builder value={project} onChange={edit} onDescribe={drawNow} rowErrors={drawn ? result.rowErrors : undefined} />
           <button type="button" className="draw-btn" onClick={draw} disabled={project.devices.length === 0}>
             Draw my network
           </button>
