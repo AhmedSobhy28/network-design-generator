@@ -25,7 +25,9 @@ const PREFIX: Record<Category, string> = {
   laptop: 'LAP',
   server: 'SRV',
   printer: 'PRN',
+  ipphone: 'PH',
   ap: 'AP',
+  other: 'DEV',
 };
 
 const MAX_QUANTITY = 500;
@@ -33,7 +35,7 @@ const MAX_TOTAL = 1000;
 const DEFAULT_SWITCH = '2960-24TT';
 const DEFAULT_ISP = '2911';
 /** Fixed order in which static addresses are handed out inside a LAN. */
-const STATIC_ORDER: Category[] = ['server', 'printer', 'ap'];
+const STATIC_ORDER: Category[] = ['server', 'printer', 'ap', 'ipphone', 'other'];
 
 class BuildError extends Error {}
 
@@ -189,7 +191,7 @@ function inferRouterLans(
   // the design - takes the odd one out. End devices are grouped by type and filled into the
   // switches in order, a fair share each (2 per switch when the numbers allow), so the two
   // printers share one switch and the PCs share another.
-  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ap'];
+  const ENDS: Category[] = ['pc', 'laptop', 'server', 'printer', 'ipphone', 'ap', 'other'];
   endRows.sort((a, b) => ENDS.indexOf(a.category) - ENDS.indexOf(b.category));
   switchRows.forEach((sw, k) => {
     sw.networks = [lanIds[k % G]];
@@ -491,10 +493,14 @@ function build(rawProject: Project): Design {
         connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
       }
     }
-    const hubs: Inst[] = gwIsL3 && gw ? [gw, ...sw] : sw;
+    const hubs: Inst[] = gwIsL3 && gw ? [...sw, gw] : sw;
+    // Hosts belong on the access switches. The layer 3 switch's own ports are kept for
+    // uplinks and take hosts only when the access switches are full (or the LAN has no
+    // switch at all), which is how an engineer would wire it.
+    const hostHubs = gwIsL3 && gw && sw.length > 0 ? sw.length : hubs.length;
     // Fair share per hub, filled in order: same-type devices (the list is grouped by type) end
     // up together on one switch, and with two switches and two PCs each PC sits under its own.
-    const share = Math.max(1, Math.ceil(([...endpoints, ...extras].length) / Math.max(1, hubs.length)));
+    const share = Math.max(1, Math.ceil(([...endpoints, ...extras].length) / Math.max(1, hostHubs)));
     let h = 0;
     let onHub = 0;
     for (const e of [...endpoints, ...extras]) {
@@ -503,13 +509,15 @@ function build(rawProject: Project): Design {
         onHub = 0;
       }
       let tries = 0;
-      while (tries < hubs.length && freePorts(hubs[h]) === 0) {
+      // On a layer 3 gateway the ports reserved for its WAN uplinks are off-limits to hosts.
+      const usable = (hub: Inst): number => (gwIsL3 && hub === gw ? Math.max(0, freePorts(hub) - reserveGw) : freePorts(hub));
+      while (tries < hubs.length && usable(hubs[h]) === 0) {
         h = (h + 1) % hubs.length;
         onHub = 0;
         tries += 1;
       }
       const hub = hubs[h];
-      if (!hub || freePorts(hub) === 0) throw new BuildError(`Could not find a free switch port for ${e.dev.name} in LAN "${lan.name}".`);
+      if (!hub || usable(hub) === 0) throw new BuildError(`Could not find a free switch port for ${e.dev.name} in LAN "${lan.name}".`);
       const ep = takePort(e, 'first');
       connect(e, ep, hub, takePort(hub, 'first'), lan.id, 'access');
       if (isGateway(e.dev.category)) demoted.set(e.dev.name, ep);
