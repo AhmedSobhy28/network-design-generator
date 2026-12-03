@@ -400,5 +400,5 @@ export function cableFor(a: Category, b: Category, serial: boolean): Cable {
   if (serial) return 'Serial DCE';
   const aSwitch = a === 'switch' || a === 'l3switch';
   const bSwitch = b === 'switch' || b === 'l3switch';
-  return aSwitch === bSwitch ? 'Copper cross-over' : 'Copper straight-through';
+  return aSwitch === bSwitch ? 'Copper Cross-Over' : 'Copper Straight-Through';
 }
