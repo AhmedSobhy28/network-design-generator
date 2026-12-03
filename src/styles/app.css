@@ -32,7 +32,8 @@ input[type='checkbox'] { width: auto; accent-color: var(--primary); }
 .stats span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .tabpanel { animation: rise 0.35s ease both; }
-.canvas { position: relative; height: 620px; padding: 0; overflow: hidden; }
+.canvas { position: relative; height: 620px; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.canvas .react-flow { flex: 1 1 0; height: auto !important; min-height: 0; }
 .react-flow { background: transparent; }
 .dev-node { display: grid; justify-items: center; gap: 2px; width: 120px; text-align: center; }
 .dev-name { font-family: var(--font-head); font-weight: 600; }
@@ -143,7 +144,7 @@ select.tab.more, .download-select { background: var(--surface-2); color: var(--t
 select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .export-bar { margin-bottom: 0; }
 
-.canvas-actions { position: absolute; left: 12px; top: 10px; display: flex; gap: 6px; z-index: 6; }
+.canvas-actions { position: static; flex: none; flex-wrap: wrap; padding: 10px 12px 6px; display: flex; gap: 6px; z-index: 6; }
 .panel-inset { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
 
 /* sequential reveal: nodes pop in, solid cables draw themselves, dashed cables fade */
@@ -191,7 +192,7 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .link-note.ok { background: rgba(61, 220, 116, 0.12); border: 1px solid #3ddc74; color: #d6ffe4; }
 .canvas-hint { margin: 6px 0 0; }
 .canvas { position: relative; }
-.link-note.float { position: absolute; z-index: 20; top: 60px; left: 14px; right: 14px; margin: 0; box-shadow: 0 6px 24px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
+.link-note.float { position: absolute; z-index: 20; top: 56px; left: 14px; right: 14px; margin: 0; box-shadow: 0 6px 24px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
 .link-note.float.warn { background: rgba(60, 12, 24, 0.94); }
 .link-note.float.ok { background: rgba(10, 44, 26, 0.94); }
 .port-label { position: absolute; pointer-events: none; font-size: 9px; line-height: 1; padding: 2px 4px; border-radius: 4px; background: rgba(7, 11, 20, 0.88); color: #9fe8f5; border: 1px solid rgba(47, 168, 188, 0.35); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
