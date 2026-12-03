@@ -102,6 +102,8 @@ function fallbackModel(c: Category): string {
     ap: 'AccessPoint-PT',
     camera: 'WiredEndDevice-PT',
     sensor: 'WiredEndDevice-PT',
+    smartphone: 'WiredEndDevice-PT',
+    tablet: 'WiredEndDevice-PT',
     other: 'WiredEndDevice-PT',
   };
   return map[c];
