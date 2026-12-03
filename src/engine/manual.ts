@@ -2,7 +2,7 @@ import type { Design, Link, Message } from '../types/project';
 import { cableFor, getModel, isEndDevice } from './catalog';
 
 export type LinkCheck =
-  | { ok: true; portA: string; portB: string; cable: Link['cable'] }
+  | { ok: true; portA: string; portB: string; cable: Link['cable']; warn?: string }
   | { ok: false; reason: string };
 
 const isSwitch = (c: string): boolean => c === 'switch';
@@ -63,7 +63,10 @@ export function checkLink(design: Design, a: string, b: string): LinkCheck {
   // prefer a Gigabit port for switch-to-switch and router-to-router cables
   const pick = (ports: string[], both: boolean): string => (both ? ports.find((p) => p.startsWith('Gigabit')) ?? ports[0] : ports[0]);
   const net = !isEndDevice(da.category) && !isEndDevice(db.category);
-  return { ok: true, portA: pick(fa, net), portB: pick(fb, net), cable: cableFor(da.category, db.category, false) };
+  const endToRouter =
+    (isEndDevice(da.category) && (db.category === 'router' || db.category === 'firewall')) || (isEndDevice(db.category) && (da.category === 'router' || da.category === 'firewall'));
+  const warn = endToRouter ? `${a} to ${b} plugs an end device straight into a router. It works (cross-over cable), but the usual design puts a switch in between.` : undefined;
+  return { ok: true, portA: pick(fa, net), portB: pick(fb, net), cable: cableFor(da.category, db.category, false), ...(warn ? { warn } : {}) };
 }
 
 /** Adds the cables the user drew. A cable that no longer makes sense is dropped with a message. */
