@@ -414,6 +414,24 @@ export const CATALOG: CatalogModel[] = [
     note: 'A plain wired end device for things Packet Tracer does not have, such as a fingerprint attendance terminal (PT has no biometric device). Drag it in and rename it, e.g. FINGERPRINT-1. One FastEthernet0 port per the Packet Tracer MCP device catalog.',
   },
   {
+    id: 'IP-Camera',
+    category: 'camera',
+    label: 'IP camera',
+    ptName: 'WiredEndDevice-PT',
+    ports: ['FastEthernet0'],
+    evidence: 'recalled',
+    note: 'A wired IP camera. Packet Tracer has no IP camera template in this tool, so the .pkt file holds a generic wired end device with this name (CAM1, CAM2...). Rename or swap it for a real PT camera if you want. One FastEthernet0 port.',
+  },
+  {
+    id: 'Smart-Sensor',
+    category: 'sensor',
+    label: 'Smart sensor (wired)',
+    ptName: 'WiredEndDevice-PT',
+    ports: ['FastEthernet0'],
+    evidence: 'recalled',
+    note: 'A wired smart sensor (door, motion, temperature). The .pkt file holds a generic wired end device with this name (SNS1, SNS2...); swap it for a real PT sensor if you want. One FastEthernet0 port.',
+  },
+  {
     id: 'AccessPoint-PT',
     category: 'ap',
     label: 'Access Point',
@@ -471,6 +489,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   printer: 'Printer',
   ipphone: 'IP phone',
   ap: 'Access point',
+  camera: 'IP camera',
+  sensor: 'Smart sensor',
   other: 'Other end device',
 };
 
@@ -485,6 +505,8 @@ export const CATEGORIES: Category[] = [
   'printer',
   'ipphone',
   'ap',
+  'camera',
+  'sensor',
   'other',
 ];
 
