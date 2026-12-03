@@ -162,7 +162,9 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   for (const t of tops) {
     const ns = (nbrs.get(t) ?? []).filter((x) => xOf.has(x));
     const xs = ns.map((x) => xOf.get(x)!);
-    xOf.set(t, xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0);
+    const sorted = [...xs].sort((p, q) => p - q);
+    // median neighbour: the middle router sits straight under the meeting-point switch
+    xOf.set(t, sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 0);
     level.set(t, -1);
   }
   // two top nodes (internet cloud and meeting-point switch) must not land on top of each other
