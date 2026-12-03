@@ -1,0 +1,167 @@
+/** Device categories the user can pick from. */
+export type Category =
+  | 'router'
+  | 'switch'
+  | 'l3switch'
+  | 'firewall'
+  | 'pc'
+  | 'laptop'
+  | 'server'
+  | 'printer'
+  | 'ap';
+
+export type NetworkType = 'LAN' | 'WAN';
+export type WanMedium = 'ethernet' | 'serial';
+
+/** One network the user wants: a LAN (a subnet with hosts) or a WAN (a point-to-point link). */
+export interface NetworkInput {
+  id: string;
+  name: string;
+  type: NetworkType;
+  /** LAN only: gateway hands out addresses to PCs and laptops by DHCP. Default true. */
+  dhcp?: boolean;
+  /** LAN only: hosts here cannot talk to the other internal networks. */
+  isolated?: boolean;
+  /** WAN only: cable medium of the link. Default ethernet. */
+  medium?: WanMedium;
+}
+
+/** A line in the "Add device" list: a category, a Packet Tracer model, a quantity and the networks it belongs to. */
+export interface DeviceInput {
+  id: string;
+  category: Category;
+  /** Catalog model id, e.g. "2911" */
+  model: string;
+  quantity: number;
+  /**
+   * End devices and switches: exactly one LAN.
+   * Routers, layer 3 switches and firewalls: every LAN they are the gateway of, plus the WAN links they sit on.
+   * A WAN with a single device is the link to the internet (an ISP router is added).
+   */
+  networks: string[];
+}
+
+export interface Project {
+  name: string;
+  /** Private block the subnets are carved from, e.g. 10.0.0.0/16 */
+  baseBlock: string;
+  /** Extra host room per LAN, in percent. Default 25. */
+  growthPercent?: number;
+  networks: NetworkInput[];
+  devices: DeviceInput[];
+}
+
+export type Cable =
+  | 'Copper straight-through'
+  | 'Copper cross-over'
+  | 'Serial DCE'
+  | 'Console';
+
+export interface PlacedDevice {
+  id: string;
+  name: string;
+  category: Category;
+  /** Catalog model id */
+  model: string;
+  /** Packet Tracer device name, e.g. "2911" or "PC-PT" */
+  ptName: string;
+  /** Networks the device sits on */
+  networkIds: string[];
+  /** True when the tool added it because the input needed it (switch, ISP router) */
+  auto?: boolean;
+  autoReason?: string;
+  /** Switches: VLAN id of the LAN the switch serves. Layer 3 switches: unused. */
+  vlanId?: number;
+}
+
+export interface PortRef {
+  device: string;
+  port: string;
+}
+
+export interface Link {
+  id: string;
+  from: PortRef;
+  to: PortRef;
+  cable: Cable;
+  networkId: string;
+  kind: 'access' | 'uplink' | 'wan';
+  /** Serial links: the device on the DCE end (needs clock rate) */
+  dce?: string;
+}
+
+export interface Subnet {
+  networkId: string;
+  name: string;
+  type: NetworkType;
+  network: string;
+  prefix: number;
+  mask: string;
+  wildcard: string;
+  gateway: string | null;
+  firstHost: string;
+  lastHost: string;
+  broadcast: string;
+  usableHosts: number;
+  /** Hosts the subnet had to fit (with growth) */
+  requiredHosts: number;
+  vlanId?: number;
+  dhcpRange?: { first: string; last: string };
+}
+
+/** One IP address on one device. */
+export interface Address {
+  device: string;
+  networkId: string;
+  ip: string;
+  mask: string;
+  /** "static" (typed in), "dhcp" (given by the gateway) or "gateway"/"mgmt" for network gear */
+  mode: 'static' | 'dhcp' | 'gateway' | 'mgmt' | 'wan';
+  port?: string;
+}
+
+export interface Route {
+  device: string;
+  destination: string;
+  mask: string;
+  nextHop: string;
+  why: string;
+}
+
+export interface Message {
+  level: 'error' | 'warning' | 'info';
+  text: string;
+}
+
+export interface ConfigLine {
+  cmd: string;
+  why?: string;
+}
+
+export interface DeviceConfig {
+  deviceId: string;
+  hostname: string;
+  lines: ConfigLine[];
+}
+
+export interface HardwareRecommendation {
+  role: string;
+  devices: string[];
+  yourModel: string;
+  recommended: string;
+  status: 'ok' | 'change' | 'unknown';
+  quantity: number;
+  why: string;
+}
+
+export interface Design {
+  project: Project;
+  networks: NetworkInput[];
+  devices: PlacedDevice[];
+  links: Link[];
+  subnets: Subnet[];
+  addresses: Address[];
+  routes: Route[];
+  hardware: HardwareRecommendation[];
+  messages: Message[];
+}
