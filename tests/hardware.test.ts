@@ -79,7 +79,7 @@ describe('recommendHardware', () => {
   it('recommends a Catalyst 9200L core in l3core mode', () => {
     const core = role(recommendHardware(req(), build(100, 5), 'l3core'), 'core-switch');
     expect(core?.model).toContain('9200L');
-    expect(core?.why).toContain('3560');
+    expect(core?.why).toContain('3650');
   });
 
   it('picks a 48-port core when downlinks with spare exceed 24', () => {
