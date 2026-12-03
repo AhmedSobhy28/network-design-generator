@@ -174,3 +174,8 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 
 .offices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin: 8px 0 10px; }
 .offices-grid .field input { width: 100%; }
+
+.describe-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,0.14)); background: rgba(8, 12, 22, 0.7); color: inherit; font: inherit; }
+.describe-key { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.describe-result ul { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
+.link-btn { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
