@@ -36,7 +36,7 @@ describe('csv', () => {
   it('writes a header and one CRLF row per cable', () => {
     const csv = cablingToCsv(bundle.cabling);
     const lines = csv.trimEnd().split('\r\n');
-    expect(lines[0]).toBe('n,from,fromPort,to,toPort,cable,network,note');
+    expect(lines[0]).toBe('n,from,fromPort,to,toPort,cable,network,note,steps');
     expect(lines).toHaveLength(bundle.cabling.length + 1);
   });
   it('quotes fields with commas and quotes', () => {
