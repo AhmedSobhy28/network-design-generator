@@ -144,10 +144,7 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .export-bar { margin-bottom: 0; }
 
 .canvas-actions { position: absolute; left: 12px; top: 10px; display: flex; gap: 6px; z-index: 6; }
-.ai-review { display: grid; gap: 12px; max-width: 760px; }
-.ai-review input { width: 100%; }
 .panel-inset { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
-.ai-text { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; line-height: 1.55; margin: 6px 0 0; }
 
 /* sequential reveal: nodes pop in, solid cables draw themselves, dashed cables fade */
 @keyframes ndg-pop { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
@@ -259,3 +256,9 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
 
 .site-footer { text-align: center; color: var(--muted); font-size: 13px; padding: 28px 12px 8px; }
+
+/* contrast: small grey text and the Draw button */
+.draw-btn { color: #020817; }
+.draw-btn:disabled { opacity: 0.7; }
+.hint, .note, .tagline, .site-footer, .stats span { color: #a9b6d0; }
+.warn-banner { margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid #fbbf24; background: rgba(251, 191, 36, 0.12); color: #fde68a; font-size: 14px; }
