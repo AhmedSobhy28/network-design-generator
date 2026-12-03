@@ -12,6 +12,8 @@ export type Category =
   | 'ap'
   | 'camera'
   | 'sensor'
+  | 'smartphone'
+  | 'tablet'
   | 'other';
 
 export type NetworkType = 'LAN' | 'WAN';
@@ -105,6 +107,13 @@ export interface Link {
   manual?: boolean;
 }
 
+/** A Wi-Fi connection from a smartphone or tablet to an access point. No cable, no port. */
+export interface WirelessLink {
+  device: string;
+  ap: string;
+  networkId: string;
+}
+
 export interface Subnet {
   networkId: string;
   name: string;
@@ -176,6 +185,8 @@ export interface Design {
   networks: NetworkInput[];
   devices: PlacedDevice[];
   links: Link[];
+  /** Wi-Fi connections (smartphones and tablets to access points). */
+  wireless?: WirelessLink[];
   subnets: Subnet[];
   addresses: Address[];
   routes: Route[];
