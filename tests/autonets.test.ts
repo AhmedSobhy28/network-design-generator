@@ -89,3 +89,23 @@ describe('several routers', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('router ports', () => {
+  it('1 router with 8 switches builds: neighbouring switches share a network and a note says so', () => {
+    const a = autoNetworks(proj([['router', '2911', 1], ['switch', '2960-24TT', 8], ['pc', 'PC-PT', 16]]));
+    const r = buildAll(a.project);
+    expect(r.errors).toEqual([]);
+    expect(a.networkCount).toBeLessThan(9);
+    expect(a.notes.some((n) => n.includes('enough ports'))).toBe(true);
+    expect(r.design.devices.filter((d) => d.category === 'pc').length).toBe(16);
+  });
+  it('sweep: 1 to 4 routers with 1 to 9 switches always builds', () => {
+    const bad: string[] = [];
+    for (let rt = 1; rt <= 4; rt += 1) for (let sw = 1; sw <= 9; sw += 1) {
+      const a = autoNetworks(proj([['router', '2911', rt], ['switch', '2960-24TT', sw], ['pc', 'PC-PT', sw * 2]]));
+      const r = buildAll(a.project);
+      if (r.errors.length) bad.push(`${rt}r ${sw}s`);
+    }
+    expect(bad).toEqual([]);
+  });
+});
