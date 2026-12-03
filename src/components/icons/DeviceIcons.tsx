@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { DeviceKind } from '../../types/network';
+import type { Category } from '../../types/project';
+
+export type DeviceKind = Category | 'cloud';
 export const DEVICE_KINDS: readonly DeviceKind[] = [
   'router',
   'switch',
@@ -7,7 +9,10 @@ export const DEVICE_KINDS: readonly DeviceKind[] = [
   'firewall',
   'server',
   'pc',
+  'laptop',
   'printer',
+  'ap',
+  'cloud',
 ] as const;
 const KIND_LABELS: Record<DeviceKind, string> = {
   router: 'Router',
@@ -16,7 +21,10 @@ const KIND_LABELS: Record<DeviceKind, string> = {
   firewall: 'Firewall',
   server: 'Server',
   pc: 'PC',
+  laptop: 'Laptop',
   printer: 'Printer',
+  ap: 'Access point',
+  cloud: 'Internet',
 };
 const KIND_COLORS: Record<DeviceKind, string> = {
   router: '#38BDF8',
@@ -25,7 +33,10 @@ const KIND_COLORS: Record<DeviceKind, string> = {
   firewall: '#FF6B8B',
   server: '#A78BFA',
   pc: '#FB923C',
+  laptop: '#FBBF24',
   printer: '#8493B0',
+  ap: '#34D399',
+  cloud: '#94A3B8',
 };
 export interface DeviceIconProps {
   kind: DeviceKind;
@@ -125,6 +136,27 @@ function PrinterIcon({ c }: { c: string }): ReactNode {
     </>
   );
 }
+function LaptopIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <Rect x={14} y={14} w={36} h={24} c={c} />
+      <P d="M8 46 L56 46 L52 40 L12 40 Z" c={c} />
+      <P d="M20 22 L40 22 M20 28 L32 28" c={c} />
+    </>
+  );
+}
+function ApIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <Rect x={14} y={38} w={36} h={12} c={c} />
+      <Dot x={22} y={44} c={c} />
+      <P d="M24 30 C28 24 36 24 40 30 M18 24 C26 14 38 14 46 24 M32 38 L32 34" c={c} />
+    </>
+  );
+}
+function CloudIcon({ c }: { c: string }): ReactNode {
+  return <P d="M18 44 C8 44 8 30 18 30 C18 18 36 16 40 28 C52 26 56 44 44 44 Z" c={c} />;
+}
 function renderKind(kind: DeviceKind, c: string): ReactNode {
   switch (kind) {
     case 'router':
@@ -141,6 +173,12 @@ function renderKind(kind: DeviceKind, c: string): ReactNode {
       return <PcIcon c={c} />;
     case 'printer':
       return <PrinterIcon c={c} />;
+    case 'laptop':
+      return <LaptopIcon c={c} />;
+    case 'ap':
+      return <ApIcon c={c} />;
+    case 'cloud':
+      return <CloudIcon c={c} />;
   }
 }
 export function DeviceIcon({ kind, size = 56, color }: DeviceIconProps): ReactElement {
