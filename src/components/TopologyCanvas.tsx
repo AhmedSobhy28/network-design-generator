@@ -70,10 +70,12 @@ function PortEdge(props: EdgeProps): ReactElement {
 const edgeTypes = { port: PortEdge };
 
 const CABLE_STYLE: Record<string, { color: string; dash?: string; width?: number }> = {
-  'Copper straight-through': { color: '#8FA3C7', width: 2 },
-  'Copper cross-over': { color: '#22D3EE', dash: '8 6', width: 2.5 },
-  'Serial DCE': { color: '#FF6B8B', width: 2.5 },
-  Console: { color: '#FBBF24', dash: '2 4', width: 2 },
+  // Colors echo Packet Tracer's own cable icons: copper is dark there, so on this dark
+  // canvas copper is light; serial is red and console is light blue, as in PT.
+  'Copper Straight-Through': { color: '#C7D2E8', width: 2 },
+  'Copper Cross-Over': { color: '#C7D2E8', dash: '8 6', width: 2.5 },
+  'Serial DCE': { color: '#F43F5E', width: 2.5 },
+  Console: { color: '#7DD3FC', dash: '2 4', width: 2 },
 };
 
 function prefersReducedMotion(): boolean {
@@ -90,7 +92,7 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
       data: { node: n },
     }));
     const edges: Edge[] = g.edges.map((e) => {
-      const st = CABLE_STYLE[e.cable] ?? CABLE_STYLE['Copper straight-through'];
+      const st = CABLE_STYLE[e.cable] ?? CABLE_STYLE['Copper Straight-Through'];
       return {
         id: e.id,
         source: e.source,
@@ -171,9 +173,10 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         <Controls showInteractive={false} />
       </ReactFlow>
       <ul className="legend">
-        <li><i style={{ background: '#8FA3C7' }} /> straight-through</li>
-        <li><i style={{ background: '#22D3EE' }} /> cross-over</li>
-        <li><i style={{ background: '#FF6B8B' }} /> serial DCE</li>
+        <li><i style={{ background: '#C7D2E8' }} /> Copper Straight-Through</li>
+        <li><i style={{ background: '#C7D2E8', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 3px, #0B1220 3px 6px)' }} /> Copper Cross-Over</li>
+        <li><i style={{ background: '#F43F5E' }} /> Serial DCE</li>
+        <li><i style={{ background: '#7DD3FC' }} /> Console</li>
         <li className="mono">label: upper port | lower port</li>
       </ul>
     </div>
