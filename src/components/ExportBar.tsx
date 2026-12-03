@@ -60,21 +60,29 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
     }
   };
 
+  const [choice, setChoice] = useState('');
+
+  const pick = (kind: string): void => {
+    setChoice('');
+    if (kind) void run(kind as Kind);
+  };
+
   return (
     <div className="export-bar" role="group" aria-label="Export">
-      <span className="label">Export</span>
-      {BUTTONS.map((b) => (
-        <button
-          key={b.kind}
-          type="button"
-          className="chip"
-          title={b.hint}
-          disabled={busy !== null}
-          onClick={() => void run(b.kind)}
-        >
-          {busy === b.kind ? 'Working...' : b.label}
-        </button>
-      ))}
+      <select
+        aria-label="Download"
+        className="download-select"
+        value={choice}
+        disabled={busy !== null}
+        onChange={(e) => pick(e.target.value)}
+      >
+        <option value="">{busy ? 'Working...' : 'Download...'}</option>
+        {BUTTONS.map((b) => (
+          <option key={b.kind} value={b.kind} title={b.hint}>
+            {b.label}
+          </option>
+        ))}
+      </select>
       {error ? <span className="export-error" role="alert">{error}</span> : null}
     </div>
   );
