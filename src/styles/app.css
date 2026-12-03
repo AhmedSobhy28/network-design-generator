@@ -193,3 +193,7 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .link-note.warn { background: rgba(244, 63, 94, 0.14); border: 1px solid #f43f5e; color: #ffd5dc; }
 .link-note.ok { background: rgba(61, 220, 116, 0.12); border: 1px solid #3ddc74; color: #d6ffe4; }
 .canvas-hint { margin: 6px 0 0; }
+.canvas { position: relative; }
+.link-note.float { position: absolute; z-index: 20; top: 60px; left: 14px; right: 14px; margin: 0; box-shadow: 0 6px 24px rgba(0,0,0,0.5); backdrop-filter: blur(6px); }
+.link-note.float.warn { background: rgba(60, 12, 24, 0.94); }
+.link-note.float.ok { background: rgba(10, 44, 26, 0.94); }
