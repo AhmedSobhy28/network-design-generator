@@ -94,12 +94,15 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   }
   // A central router: it only touches other routers (two or more of them), no switch, no end
   // device. It sits on the top row, centred over the routers it joins, like a hub.
+  // Five or more routers form a router tree: every router is placed like any other branch
+  // node, level by level under the top router (the last one), so no line crosses another.
+  const treeMode = nodes.filter((n) => isGate(n.id)).length >= 5;
   const isCore = (id: string): boolean => {
-    if (!isGate(id)) return false;
+    if (!isGate(id) || treeMode) return false;
     const ns = nbrs.get(id) ?? [];
     return ns.length >= 2 && ns.every((x) => isGate(x));
   };
-  const isGw = (id: string): boolean => isGate(id) && !isCore(id);
+  const isGw = (id: string): boolean => isGate(id) && !isCore(id) && !treeMode;
   const isTop = (id: string): boolean => {
     const d = byName.get(id);
     if (!d) return false;
@@ -152,10 +155,18 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     const d = byName.get(id);
     if (!d) return 5;
     if (isEndDevice(d.category)) return 4;
+    if (isGateway(d.category)) return 2;
     return 3;
   }
   const roots = [...row];
   for (const g of row) grow(g);
+  if (treeMode) {
+    const gates = nodes.map((n) => n.id).filter(isGate);
+    const top = gates[gates.length - 1];
+    seen.add(top);
+    roots.push(top);
+    grow(top);
+  }
   // anything not under a gateway (a LAN with no router) becomes its own branch
   for (const id of [...rest].sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b))) {
     if (seen.has(id)) continue;
