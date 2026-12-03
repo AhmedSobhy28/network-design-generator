@@ -243,6 +243,11 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         </button>
         {edits ? <button type="button" className="chip" onClick={() => edits.onResetLayout()}>Reset layout</button> : null}
       </div>
+      {note ? (
+        <div className={note.kind === 'warn' ? 'link-note float warn' : 'link-note float ok'} role={note.kind === 'warn' ? 'alert' : 'status'}>
+          {note.text} <button type="button" className="link-btn" onClick={() => setNote(null)}>Dismiss</button>
+        </div>
+      ) : null}
       <ReactFlow
         key={`${flow.nodes.map((d) => d.id).join('|')}:${revealKey}:${replayNonce}:${animate ? 'anim' : 'still'}`}
         nodes={rfNodes}
@@ -267,11 +272,6 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         <Controls showInteractive={false} />
       </ReactFlow>
       </div>
-      {note ? (
-        <div className={note.kind === 'warn' ? 'link-note warn' : 'link-note ok'} role={note.kind === 'warn' ? 'alert' : 'status'}>
-          {note.text} <button type="button" className="link-btn" onClick={() => setNote(null)}>Dismiss</button>
-        </div>
-      ) : null}
       {edits ? <p className="hint canvas-hint">Drag a device to move it. Drag from the small dot under a device onto another device to add a cable. Click a cable you added and press Delete to remove it.</p> : null}
       <ul className="legend">
         <li><i style={{ background: '#C7D2E8' }} /> Copper Straight-Through</li>
