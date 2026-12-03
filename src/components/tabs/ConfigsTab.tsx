@@ -61,6 +61,7 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
         {ar ? <button type="button" className="chip" onClick={copyAr}>{copiedAr ? 'Copied' : 'Copy with Arabic'}</button> : null}
         <button type="button" className="chip" onClick={copy}>{copied ? 'Copied' : 'Copy config'}</button>
       </div>
+      <p className="warn-banner" role="alert"><b>Change every CHANGE_ME password before you use these configs.</b> They are placeholders, not safe passwords.</p>
       <pre className="code" aria-label={`Configuration for ${current.hostname}`}>
         {current.lines.map((l, i) => (
           <div className="code-line" key={i}>
