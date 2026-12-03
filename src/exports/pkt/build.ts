@@ -73,7 +73,7 @@ export async function loadPktData(design: Design, load: PktLoader): Promise<PktD
   const base = await unpack(((await load('base.json')) as { base: string }).base);
   const need = new Set<string>();
   for (const d of design.devices) {
-    const e = index.catalog[d.model] ?? index.catalog[fallbackModel(d.category)];
+    const e = index.catalog[d.model] ?? index.catalog[getModel(d.model)?.ptName ?? ''] ?? index.catalog[fallbackModel(d.category)];
     need.add(e.key);
     if (e.serialKey) need.add(e.serialKey);
   }
@@ -100,6 +100,8 @@ function fallbackModel(c: Category): string {
     printer: 'Printer-PT',
     ipphone: '7960',
     ap: 'AccessPoint-PT',
+    camera: 'WiredEndDevice-PT',
+    sensor: 'WiredEndDevice-PT',
     other: 'WiredEndDevice-PT',
   };
   return map[c];
@@ -375,8 +377,9 @@ export function buildPktXml(design: Design, configs: DeviceConfig[], data: PktDa
   }
 
   for (const dev of design.devices) {
-    const entry = data.index.catalog[dev.model] ?? data.index.catalog[fallbackModel(dev.category)];
-    if (!data.index.catalog[dev.model]) warnings.push(`${dev.name}: model ${dev.model} is not known, drawn as a stand-in.`);
+    const alias = getModel(dev.model)?.ptName ?? '';
+    const entry = data.index.catalog[dev.model] ?? data.index.catalog[alias] ?? data.index.catalog[fallbackModel(dev.category)];
+    if (!data.index.catalog[dev.model] && !data.index.catalog[alias]) warnings.push(`${dev.name}: model ${dev.model} is not known, drawn as a stand-in.`);
     const key = entry.serialKey && serialUse.has(dev.name) ? entry.serialKey : entry.key;
     const tpl = data.models[key];
     if (entry.standIn) {
