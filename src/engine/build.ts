@@ -118,6 +118,86 @@ export interface RowError {
 }
 
 /**
+ * Beginner inference when no networks exist at all: every router (or layer 3 switch, or
+ * firewall) is the head of its own LAN. Switches and end devices are spread over the LANs
+ * round-robin. The routers are then linked to each other: one-to-one /30 WAN links in a star
+ * around the router with the most ports when every router can carry the cables, otherwise a
+ * small meeting-point switch (a "core" LAN), because a two-port router cannot head a LAN and
+ * also carry two router cables.
+ */
+function inferRouterLans(
+  networks: NetworkInput[],
+  devices: Project['devices'],
+  notes: string[],
+): { networks: NetworkInput[]; devices: Project['devices'] } | null {
+  const gates: Project['devices'] = [];
+  const switchRows: Project['devices'] = [];
+  const endRows: Project['devices'] = [];
+  let uid = 0;
+  for (const d of devices) {
+    const q = Number.isInteger(d.quantity) ? Math.max(0, Math.min(MAX_QUANTITY, d.quantity)) : 1;
+    for (let i = 0; i < q; i += 1) {
+      uid += 1;
+      const one = { ...d, id: `${d.id}~${uid}`, quantity: 1, networks: [] as string[] };
+      if (isGateway(d.category)) gates.push(one);
+      else if (d.category === 'switch') switchRows.push(one);
+      else endRows.push(one);
+    }
+  }
+  const G = gates.length;
+  if (gates.some((g) => (getModel(g.model)?.ports.length ?? 0) < 2)) return null;
+  const usedIds = new Set(networks.map((n) => n.id));
+  let seq = 1;
+  const newId = (): string => {
+    while (usedIds.has(`n${seq}`)) seq += 1;
+    const id = `n${seq}`;
+    usedIds.add(id);
+    return id;
+  };
+  const lanIds = gates.map((_, i) => {
+    const id = newId();
+    networks.push({ id, name: `LAN ${i + 1}`, type: 'LAN', dhcp: true });
+    return id;
+  });
+  const portsOf = (d: Project['devices'][number]): number => getModel(d.model)?.ports.length ?? 0;
+  let hub = 0;
+  for (let i = 1; i < G; i += 1) if (portsOf(gates[i]) > portsOf(gates[hub])) hub = i;
+  const starOk = portsOf(gates[hub]) >= G && gates.every((g, i) => i === hub || portsOf(g) >= 2);
+  if (starOk) {
+    let wanCount = 0;
+    gates.forEach((g, i) => {
+      g.networks = [lanIds[i]];
+      if (i !== hub) {
+        wanCount += 1;
+        const wid = newId();
+        networks.push({ id: wid, name: `WAN ${wanCount}`, type: 'WAN', medium: 'ethernet' });
+        g.networks.push(wid);
+        gates[hub].networks.push(wid);
+      }
+    });
+    notes.push(
+      `Every router is the head of its own LAN (LAN 1 to LAN ${G}), and the routers are linked one-to-one with /30 links. Add networks by hand under Advanced options if you want another shape.`,
+    );
+  } else {
+    const cid = newId();
+    networks.push({ id: cid, name: 'Router links', type: 'LAN', dhcp: false, core: true });
+    gates.forEach((g, i) => {
+      g.networks = [lanIds[i], cid];
+    });
+    notes.push(
+      `Every router is the head of its own LAN (LAN 1 to LAN ${G}). Their ports are not enough for direct router-to-router cables, so the routers meet at a small switch in the middle.`,
+    );
+  }
+  switchRows.forEach((s, i) => {
+    s.networks = [lanIds[i % G]];
+  });
+  endRows.forEach((e, i) => {
+    e.networks = [lanIds[i % G]];
+  });
+  return { networks, devices: [...gates, ...switchRows, ...endRows] };
+}
+
+/**
  * Beginner safety net: nobody should have to think about network membership. Devices with no
  * network are placed in the first LAN (round-robin for gateways), and a project with no LAN
  * at all gets one called "My LAN". Returns the normalized input plus plain-language notes.
@@ -128,6 +208,11 @@ function normalize(project: Project): { networks: NetworkInput[]; devices: Proje
   const devices = (Array.isArray(project.devices) ? project.devices : []).map((d) => ({ ...d, networks: Array.isArray(d.networks) ? [...d.networks] : [] }));
   let lans = networks.filter((n) => n.type === 'LAN');
   if (lans.length === 0 && devices.length > 0) {
+    const gateCount = devices.reduce((n, d) => n + (isGateway(d.category) && Number.isInteger(d.quantity) ? Math.max(0, d.quantity) : 0), 0);
+    if (gateCount >= 2) {
+      const inferred = inferRouterLans(networks, devices, notes);
+      if (inferred) return { networks: inferred.networks, devices: inferred.devices, notes };
+    }
     let n = networks.length + 1;
     while (networks.some((x) => x.id === `n${n}`)) n += 1;
     const lan: NetworkInput = { id: `n${n}`, name: 'My LAN', type: 'LAN', dhcp: true };
@@ -288,6 +373,25 @@ function build(rawProject: Project): Design {
   const demoted = new Map<string, string>(); // device name -> port on that device
   for (const lan of lans) {
     const members = insts.filter((i) => i.dev.networkIds.includes(lan.id));
+    if (lan.core) {
+      // Meeting-point LAN: only routers sit here. One auto switch joins them, one cable each.
+      const routers = members.filter((i) => isGateway(i.dev.category));
+      if (routers.length > 0) {
+        const core = addInst('switch', DEFAULT_SWITCH, [lan.id], {
+          auto: true,
+          autoReason: 'A meeting-point switch that links the routers together.',
+        });
+        core.dev.vlanId = vlanOf.get(lan.id) ?? 10;
+        messages.push({
+          level: 'info',
+          text: `${core.dev.name} (${core.model.label}) was added automatically: each router heads its own LAN and has no port left for router-to-router cables, so the routers meet at this switch.`,
+        });
+        for (const r of routers) {
+          connect(r, takePort(r, 'first'), core, takePort(core, 'first'), lan.id, 'access');
+        }
+      }
+      continue;
+    }
     const gws = members.filter((i) => isGateway(i.dev.category));
     const gw = gws[0];
     const extras = gws.slice(1);
@@ -362,11 +466,13 @@ function build(rawProject: Project): Design {
         connect(gw, gp, sw[0], takePort(sw[0], 'last'), lan.id, 'uplink');
       }
     }
+    // keep one port per other network the gateway heads (router links) free of switch uplinks
+    const reserveGw = gw ? Math.max(0, gw.dev.networkIds.filter((x) => x !== lan.id).length) : 0;
     if (gw && gwIsL3) {
       for (const s of sw) {
         // Star to the layer 3 switch while it has ports; otherwise hang the switch under a
         // sibling that still has one free.
-        let hub: Inst | undefined = freePorts(gw) > 0 ? gw : undefined;
+        let hub: Inst | undefined = freePorts(gw) > reserveGw ? gw : undefined;
         if (!hub) hub = sw.find((x) => x !== s && freePorts(x) > 0);
         if (!hub) throw new BuildError(`Could not find a free port to link ${s.dev.name} in LAN "${lan.name}".`);
         connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
@@ -375,7 +481,7 @@ function build(rawProject: Project): Design {
       for (const s of sw.slice(1)) {
         // Extra switches uplink straight to the gateway while it has free ports (the PT-style
         // star a student draws by hand); then chain under the first switch with a free port.
-        let hub: Inst | undefined = gw && freePorts(gw) > 0 ? gw : undefined;
+        let hub: Inst | undefined = gw && freePorts(gw) > reserveGw ? gw : undefined;
         if (!hub) hub = sw.find((x) => x !== s && freePorts(x) > 0);
         if (!hub) throw new BuildError(`Could not find a free port to link ${s.dev.name} in LAN "${lan.name}".`);
         connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
@@ -503,9 +609,9 @@ function build(rawProject: Project): Design {
       next += 1;
       return ip;
     };
-    const gw = hasGateway(net.id);
+    const gw = net.core ? undefined : hasGateway(net.id);
     const members = insts.filter((i) => i.dev.networkIds.includes(net.id));
-    let dhcp = net.dhcp !== false;
+    let dhcp = net.dhcp !== false && !net.core;
     if (dhcp && !gw) dhcp = false;
     if (dhcp && gw?.dev.category === 'firewall') {
       dhcp = false;
@@ -528,6 +634,14 @@ function build(rawProject: Project): Design {
     for (const e of members.filter((i) => demoted.has(i.dev.name))) {
       // Extra routers wired into the LAN get a fixed address on the port that links them in.
       addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port: demoted.get(e.dev.name) });
+    }
+    if (net.core) {
+      // Meeting-point LAN: every router gets a fixed address on the port facing the core switch.
+      for (const r of members.filter((i) => isGateway(i.dev.category))) {
+        const link = links.find((l) => l.networkId === net.id && (l.from.device === r.dev.name || l.to.device === r.dev.name));
+        const port = link ? (link.from.device === r.dev.name ? link.from.port : link.to.port) : undefined;
+        addresses.push({ device: r.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port });
+      }
     }
     const clients = members.filter((i) => i.dev.category === 'pc' || i.dev.category === 'laptop');
     if (dhcp) {
@@ -565,6 +679,17 @@ function build(rawProject: Project): Design {
     const b = addrOf(link.to.device, wan.id)!;
     adj.get(link.from.device)?.push({ peer: link.to.device, peerIp: b.ip, wanId: wan.id });
     adj.get(link.to.device)?.push({ peer: link.from.device, peerIp: a.ip, wanId: wan.id });
+  }
+  // Meeting-point LANs join every router pair through the core switch.
+  for (const lan of lans.filter((n) => n.core)) {
+    const routers = insts.filter((i) => isGateway(i.dev.category) && i.dev.networkIds.includes(lan.id));
+    for (const a of routers) {
+      for (const b of routers) {
+        if (a === b) continue;
+        const bAddr = addrOf(b.dev.name, lan.id);
+        if (bAddr) adj.get(a.dev.name)?.push({ peer: b.dev.name, peerIp: bAddr.ip, wanId: lan.id });
+      }
+    }
   }
   const directNets = (dev: string): Set<string> => {
     const s = new Set<string>();
