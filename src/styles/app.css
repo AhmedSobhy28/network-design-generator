@@ -171,3 +171,6 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
   color: var(--muted, #9fb3c8);
   max-width: 420px;
 }
+
+.offices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin: 8px 0 10px; }
+.offices-grid .field input { width: 100%; }
