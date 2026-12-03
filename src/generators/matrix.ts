@@ -1,5 +1,6 @@
 import { isEndDevice, isGateway } from '../engine/catalog';
 import type { Design, PlacedDevice } from '../types/project';
+import { intToIp, ipToInt } from '../utils/ipv4';
 
 export interface MatrixRow {
   from: string;
@@ -79,10 +80,25 @@ export function buildMatrix(design: Design): MatrixRow[] {
       if (src.id === dst.id) {
         if (srcHosts.length < 2) continue;
         const other = srcHosts[1];
-        const ip = addr(other.name, src.id)?.ip || addr(srcGw?.name ?? '', src.id)?.ip || '';
+        let ip = addr(other.name, src.id)?.ip || '';
+        let note = '';
+        if (!ip) {
+          // The other host uses DHCP, so its address is not fixed. Packet Tracer hands out the
+          // pool in request order, so expect the host's position in the DHCP list and say so.
+          const sn = design.subnets.find((s) => s.networkId === src.id);
+          if (sn?.dhcpRange) {
+            const dhcpHosts = srcHosts.filter((h) => !addr(h.name, src.id)?.ip);
+            const idx = Math.max(0, dhcpHosts.findIndex((h) => h.name === other.name));
+            if (ipToInt(sn.dhcpRange.first) + idx <= ipToInt(sn.dhcpRange.last)) {
+              ip = intToIp(ipToInt(sn.dhcpRange.first) + idx);
+              note = ' Expected DHCP address; confirm it with ipconfig on that host.';
+            }
+          }
+        }
         rows.push({
           from: from.name, fromNetwork: src.name, to: other.name, toNetwork: dst.name, target: ip,
-          allowed: true, reason: 'Same LAN: switched, no routing needed.', pingCommand: ip ? `ping ${ip}` : 'ping (use the DHCP address of the other host)',
+          allowed: true, reason: 'Same LAN: switched, no routing needed.' + note,
+          pingCommand: ip ? `ping ${ip}` : `ping (the DHCP address of ${other.name}; check it with ipconfig there)`,
         });
         continue;
       }
