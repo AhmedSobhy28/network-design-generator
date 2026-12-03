@@ -28,12 +28,12 @@ const MORE_TABS = [
 
 type TabId = (typeof TABS)[number]['id'] | (typeof MORE_TABS)[number]['id'];
 
-/** Beginner start: one LAN ready, so the first "+ Add device" just works. */
+/** Beginner start: no networks to fill in - the tool places everything in one LAN itself. */
 const START: Project = {
   name: '',
   baseBlock: '10.0.0.0/16',
   growthPercent: 25,
-  networks: [{ id: 'n1', name: 'My LAN', type: 'LAN', dhcp: true }],
+  networks: [],
   devices: [],
 };
 
@@ -70,7 +70,7 @@ export default function Home(): ReactElement {
 
       <div className="layout">
         <aside>
-          <Builder value={project} onChange={edit} />
+          <Builder value={project} onChange={edit} rowErrors={drawn ? result.rowErrors : undefined} />
           <button type="button" className="draw-btn" onClick={draw} disabled={project.devices.length === 0}>
             Draw my network
           </button>
@@ -82,8 +82,8 @@ export default function Home(): ReactElement {
               <h2>Nothing drawn yet</h2>
               <ol>
                 <li>Give the project a name.</li>
-                <li>You start with one LAN - add more if you need them.</li>
-                <li>Add your devices, then press <b>Draw my network</b> and watch it build itself.</li>
+                <li>Add your devices - what it is, the Packet Tracer model and how many.</li>
+                <li>Press <b>Draw my network</b> and watch it build itself.</li>
               </ol>
             </div>
           ) : result.errors.length > 0 ? (
