@@ -219,7 +219,7 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
   }
   // access ports per VLAN
   const byVlan = new Map<number, string[]>();
-  for (const l of c.links.filter((x) => x.kind !== 'wan')) {
+  for (const l of c.links.filter((x) => x.kind !== 'wan' && !x.manual)) {
     const sn = c.subnet(l.networkId);
     if (!sn?.vlanId) continue;
     byVlan.set(sn.vlanId, [...(byVlan.get(sn.vlanId) ?? []), myPort(c, l)]);
