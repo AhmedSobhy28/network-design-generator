@@ -75,11 +75,16 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
       if (e.target instanceof Node && list.current?.contains(e.target)) return;
       setOpen(false);
     };
+    const esc = (e: globalThis.KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
     window.addEventListener('resize', move);
     window.addEventListener('scroll', move, true);
     return () => {
       document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
       window.removeEventListener('resize', move);
       window.removeEventListener('scroll', move, true);
     };
