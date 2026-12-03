@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import type { DesignResult } from '../hooks/useDesign';
+import { Dropdown } from './Dropdown';
 import { getFullGraphExporter } from '../utils/canvasExport';
 
 type Kind = 'zip' | 'pdf' | 'png' | 'pkt' | 'json' | 'cabling' | 'matrix';
@@ -71,29 +72,21 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
     }
   };
 
-  const [choice, setChoice] = useState('');
-
   const pick = (kind: string): void => {
-    setChoice('');
     if (kind) void run(kind as Kind);
   };
 
   return (
     <div className="export-bar" role="group" aria-label="Export">
-      <select
-        aria-label="Download"
+      <Dropdown
+        label="Download"
         className="download-select"
-        value={choice}
+        alignRight
         disabled={busy !== null}
-        onChange={(e) => pick(e.target.value)}
-      >
-        <option value="">{busy ? 'Working...' : 'Download...'}</option>
-        {BUTTONS.map((b) => (
-          <option key={b.kind} value={b.kind} title={b.hint}>
-            {b.label}
-          </option>
-        ))}
-      </select>
+        buttonText={busy ? 'Working...' : 'Download...'}
+        options={BUTTONS.map((b) => ({ value: b.kind, label: b.label, title: b.hint }))}
+        onChange={pick}
+      />
       {note ? <span className="export-note" role="status">{note}</span> : null}
       {error ? <span className="export-error" role="alert">{error}</span> : null}
     </div>
