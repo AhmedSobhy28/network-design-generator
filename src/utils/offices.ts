@@ -24,6 +24,8 @@ export const AREA_DEVICES: { category: Category; model: string; label: string }[
   { category: 'ap', model: 'AccessPoint-PT', label: 'Access point' },
   { category: 'camera', model: 'IP-Camera', label: 'IP camera' },
   { category: 'sensor', model: 'Smart-Sensor', label: 'Smart sensor' },
+  { category: 'smartphone', model: 'Smartphone-WiFi', label: 'Smartphone (Wi-Fi)' },
+  { category: 'tablet', model: 'Tablet-WiFi', label: 'Tablet (Wi-Fi)' },
   { category: 'other', model: 'WiredEndDevice-PT', label: 'Other wired device' },
 ];
 
