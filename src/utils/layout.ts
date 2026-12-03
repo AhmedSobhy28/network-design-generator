@@ -95,13 +95,23 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   };
   const tops = nodes.map((n) => n.id).filter(isTop);
   const gws = nodes.map((n) => n.id).filter(isGw);
-  const gwLinks = (id: string): number => (nbrs.get(id) ?? []).filter((x) => isGw(x) || isTop(x)).length;
-  const gwSorted = [...gws].sort((a, b) => gwLinks(b) - gwLinks(a) || a.localeCompare(b));
-  // hub first, then alternate right/left so the hub ends up in the middle of the row
-  const left: string[] = [];
-  const right: string[] = [];
-  gwSorted.slice(1).forEach((g, k) => (k % 2 === 0 ? right : left).push(g));
-  const row = [...left.reverse(), ...(gwSorted[0] ? [gwSorted[0]] : []), ...right];
+  // Routers form a row. When they are linked in a chain (R2 - R1 - R3) the row follows the
+  // chain, so every router link is a short horizontal line between neighbours.
+  const gwAdj = new Map<string, string[]>();
+  for (const g of gws) gwAdj.set(g, (nbrs.get(g) ?? []).filter((x) => isGw(x)));
+  const walked: string[] = [];
+  const visitedGw = new Set<string>();
+  const startsFirst = [...gws].sort((a, b) => (gwAdj.get(a)!.length || 9) - (gwAdj.get(b)!.length || 9) || a.localeCompare(b));
+  for (const st of startsFirst) {
+    if (visitedGw.has(st)) continue;
+    let cur: string | undefined = st;
+    while (cur && !visitedGw.has(cur)) {
+      visitedGw.add(cur);
+      walked.push(cur);
+      cur = gwAdj.get(cur)!.filter((x) => !visitedGw.has(x)).sort()[0];
+    }
+  }
+  const row = walked;
   const rest = nodes.map((n) => n.id).filter((id) => !isGw(id) && !isTop(id));
   const seen = new Set<string>([...gws, ...tops]);
   const children = new Map<string, string[]>();
