@@ -491,3 +491,73 @@ describe('random beginner combos never error', () => {
     });
   }
 });
+
+describe('office example (departments behind one layer 3 core)', () => {
+  const p = ex('office');
+  const d = buildDesign(p);
+  it('builds with zero errors', () => expect(errors(p)).toEqual([]));
+  it('has the full house: 48 devices, 47 cables, one auto ISP', () => {
+    expect(d.devices).toHaveLength(48);
+    expect(d.links).toHaveLength(47);
+    expect(d.devices.filter((x) => x.name === 'ISP' && x.auto)).toHaveLength(1);
+  });
+  it('gives every department its own LAN, VLAN and subnet, biggest first', () => {
+    const byName = new Map(d.subnets.map((s) => [s.name, s]));
+    expect(byName.get('Workers')?.vlanId).toBe(50);
+    expect(byName.get('Workers')?.network).toBe('10.0.0.0');
+    expect(byName.get('Workers')?.prefix).toBe(27);
+    for (const [name, vlan] of [['CEO Office', 10], ['Managers', 20], ['HR', 30], ['Accounting', 40], ['IT and Server Room', 60]] as const) {
+      expect(byName.get(name)?.vlanId).toBe(vlan);
+      expect(byName.get(name)?.prefix).toBe(28);
+    }
+  });
+  it('keeps hosts off the core: access switches carry every end device', () => {
+    const onCore = d.links.filter((l) => l.kind === 'access' && (l.from.device === 'MLS1' || l.to.device === 'MLS1'));
+    expect(onCore).toEqual([]);
+    const uplinks = d.links.filter((l) => l.kind === 'uplink' && (l.from.device === 'MLS1' || l.to.device === 'MLS1'));
+    expect(uplinks).toHaveLength(7);
+  });
+  it('phones and attendance terminals get fixed addresses so every ping target is known', () => {
+    const fixed = d.addresses.filter((a) => a.device.startsWith('PH') || a.device.startsWith('DEV'));
+    expect(fixed.length).toBeGreaterThan(0);
+    expect(fixed.every((a) => a.mode === 'static' && a.ip !== '')).toBe(true);
+  });
+  it('uses the PT cable rules: cross-over switch-to-core and router-to-router, straight otherwise', () => {
+    const uplink = d.links.find((l) => l.kind === 'uplink')!;
+    expect(uplink.cable).toBe('Copper Cross-Over');
+    const isp = d.links.find((l) => l.from.device === 'ISP' || l.to.device === 'ISP')!;
+    expect(isp.cable).toBe('Copper Cross-Over');
+    expect(d.links.filter((l) => l.kind === 'access').every((l) => l.cable === 'Copper Straight-Through')).toBe(true);
+  });
+  it('edge router carries a route to every department and a default to the internet', () => {
+    const routes = d.routes.filter((r) => r.device === 'R1');
+    const lans = d.subnets.filter((s) => s.type === 'LAN');
+    for (const s of lans) expect(routes.some((r) => r.destination === s.network)).toBe(true);
+    expect(routes.some((r) => r.destination === '0.0.0.0')).toBe(true);
+  });
+  it('core config routes the VLANs; edge config does NAT and the routes', () => {
+    const t = generateConfigs(d);
+    const mls = t.find((c) => c.hostname === 'MLS1')!.lines.map((l) => l.cmd).join('\n');
+    expect(mls).toContain('ip routing');
+    for (const v of [10, 20, 30, 40, 50, 60]) expect(mls).toContain(`interface Vlan${v}`);
+    expect(mls.match(/ip dhcp pool/g)?.length).toBe(5); // every department except the static server room
+    expect(mls).toContain('no switchport');
+    const r1 = t.find((c) => c.hostname === 'R1')!.lines.map((l) => l.cmd).join('\n');
+    expect(r1).toContain('ip nat outside');
+    expect(r1).toContain('overload');
+    expect(r1.match(/ip route 10\.0\.0\./g)?.length).toBe(6);
+  });
+  it('ping matrix: every department talks to every department, the server room and the internet', () => {
+    const m = buildMatrix(d);
+    expect(m.length).toBeGreaterThan(30);
+    expect(m.filter((r) => !r.allowed)).toEqual([]);
+  });
+  it('catalog carries the 7960 phone and the generic wired end device, both catalog-sourced', () => {
+    const phone = CATALOG.find((m) => m.id === '7960')!;
+    expect(phone.category).toBe('ipphone');
+    expect(phone.ports[0]).toBe('Port 0');
+    const generic = CATALOG.find((m) => m.id === 'WiredEndDevice-PT')!;
+    expect(generic.category).toBe('other');
+    expect(generic.note).toMatch(/fingerprint/i);
+  });
+});
