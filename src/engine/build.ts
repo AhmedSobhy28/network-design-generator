@@ -473,7 +473,19 @@ function build(rawProject: Project): Design {
       }
     }
     // keep one port per other network the gateway heads (router links) free of switch uplinks
-    const reserveGw = gw ? Math.max(0, gw.dev.networkIds.filter((x) => x !== lan.id && networks.find((n) => n.id === x)?.type === 'WAN' && networks.find((n) => n.id === x)?.medium !== 'serial').length) : 0;
+    // ...and one per other LAN the gateway heads that is not wired yet (its own first port is taken later)
+    const reserveGw = gw
+      ? Math.max(
+          0,
+          gw.dev.networkIds.filter((x) => {
+            if (x === lan.id) return false;
+            const n = networks.find((y) => y.id === x);
+            if (!n) return false;
+            if (n.type === 'WAN') return n.medium !== 'serial';
+            return !gatewayPortOfLan.has(x);
+          }).length,
+        )
+      : 0;
     if (gw && gwIsL3) {
       for (const s of sw) {
         // Star to the layer 3 switch while it has ports; otherwise hang the switch under a
