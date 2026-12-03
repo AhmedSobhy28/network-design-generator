@@ -11,7 +11,7 @@ import type {
   Route,
   Subnet,
 } from '../types/project';
-import { cableFor, getModel, isEndDevice, isGateway } from './catalog';
+import { cableFor, CATEGORY_LABELS, getModel, isEndDevice, isGateway } from './catalog';
 import type { CatalogModel } from './catalog';
 import { recommendHardware } from './hardware';
 
@@ -111,56 +111,101 @@ function emptyDesign(project: Project, messages: Message[]): Design {
   };
 }
 
-function validate(project: Project): string[] {
-  const errors: string[] = [];
-  if (!project || typeof project !== 'object') return ['No project given.'];
+export interface RowError {
+  text: string;
+  /** Device row the message belongs to, when there is one. */
+  deviceId?: string;
+}
+
+/**
+ * Beginner safety net: nobody should have to think about network membership. Devices with no
+ * network are placed in the first LAN (round-robin for gateways), and a project with no LAN
+ * at all gets one called "My LAN". Returns the normalized input plus plain-language notes.
+ */
+function normalize(project: Project): { networks: NetworkInput[]; devices: Project['devices']; notes: string[] } {
+  const notes: string[] = [];
+  const networks = (Array.isArray(project.networks) ? project.networks : []).map((n) => ({ ...n }));
+  const devices = (Array.isArray(project.devices) ? project.devices : []).map((d) => ({ ...d, networks: Array.isArray(d.networks) ? [...d.networks] : [] }));
+  let lans = networks.filter((n) => n.type === 'LAN');
+  if (lans.length === 0 && devices.length > 0) {
+    let n = networks.length + 1;
+    while (networks.some((x) => x.id === `n${n}`)) n += 1;
+    const lan: NetworkInput = { id: `n${n}`, name: 'My LAN', type: 'LAN', dhcp: true };
+    networks.push(lan);
+    lans = [lan];
+    notes.push('Everything was placed in one LAN called "My LAN". Add more networks under Advanced options if you ever need separate places.');
+  }
+  const ids = new Set(networks.map((n) => n.id));
+  let assigned = 0;
+  let gwCount = 0;
+  for (const d of devices) {
+    d.networks = d.networks.filter((id) => ids.has(id));
+    if (d.networks.length > 0) continue;
+    if (lans.length === 0) continue;
+    if (isGateway(d.category)) {
+      d.networks = [lans[gwCount % lans.length].id];
+      gwCount += 1;
+    } else {
+      d.networks = [lans[0].id];
+    }
+    assigned += 1;
+  }
+  if (assigned > 0 && notes.length === 0 && lans.length === 1) {
+    notes.push(`Every device was placed in "${lans[0].name}" automatically.`);
+  }
+  return { networks, devices, notes };
+}
+
+function validate(project: Project): RowError[] {
+  const errors: RowError[] = [];
+  if (!project || typeof project !== 'object') return [{ text: 'No project given.' }];
   const networks = Array.isArray(project.networks) ? project.networks : [];
   const devices = Array.isArray(project.devices) ? project.devices : [];
-  if (networks.length === 0) errors.push('Add at least one network.');
-  if (devices.length === 0) errors.push('Add at least one device.');
+  if (devices.length === 0) errors.push({ text: 'Add at least one device.' });
   const ids = new Set<string>();
   for (const n of networks) {
-    if (ids.has(n.id)) errors.push(`Network id "${n.id}" is used twice.`);
+    if (ids.has(n.id)) errors.push({ text: `Network id "${n.id}" is used twice.` });
     ids.add(n.id);
-    if (!n.name || n.name.trim() === '') errors.push('Every network needs a name.');
-    if (n.type !== 'LAN' && n.type !== 'WAN') errors.push(`Network "${n.name}" must be LAN or WAN.`);
+    if (!n.name || n.name.trim() === '') errors.push({ text: 'Every network needs a name.' });
+    if (n.type !== 'LAN' && n.type !== 'WAN') errors.push({ text: `Network "${n.name}" must be LAN or WAN.` });
   }
   const names = networks.map((n) => n.name.trim().toLowerCase());
-  if (new Set(names).size !== names.length) errors.push('Network names must be different from each other.');
+  if (new Set(names).size !== names.length) errors.push({ text: 'Network names must be different from each other.' });
   let total = 0;
   for (const d of devices) {
     const model = getModel(d.model);
     if (!model) {
-      errors.push(`Unknown model "${d.model}".`);
+      errors.push({ text: 'This device model is not in the Packet Tracer list. Pick another model.', deviceId: d.id });
       continue;
     }
     if (model.category !== d.category) {
-      errors.push(`${model.label} is not a ${d.category}.`);
+      errors.push({ text: `${model.label} is not a ${CATEGORY_LABELS[d.category]}. Pick a matching model.`, deviceId: d.id });
       continue;
     }
     if (!Number.isInteger(d.quantity) || d.quantity < 1 || d.quantity > MAX_QUANTITY) {
-      errors.push(`${model.label}: quantity must be a whole number from 1 to ${MAX_QUANTITY}.`);
+      errors.push({ text: `${model.label}: how many must be a whole number from 1 to ${MAX_QUANTITY}.`, deviceId: d.id });
       continue;
     }
     total += d.quantity;
     const nets = Array.isArray(d.networks) ? d.networks : [];
     for (const id of nets) {
-      if (!ids.has(id)) errors.push(`${model.label} points at a network that does not exist.`);
+      if (!ids.has(id)) errors.push({ text: `${model.label} points at a network that does not exist.`, deviceId: d.id });
     }
     if (!isGateway(d.category)) {
-      if (nets.length !== 1) {
-        errors.push(`${model.label} must belong to exactly one LAN.`);
-      } else {
+      if (nets.length > 1) {
+        errors.push({ text: `${model.label} can sit in one LAN only. Keep one network ticked.`, deviceId: d.id });
+      } else if (nets.length === 1) {
         const net = networks.find((n) => n.id === nets[0]);
         if (net && net.type !== 'LAN') {
-          errors.push(`${model.label} cannot sit on the WAN "${net.name}". WAN links connect routers, layer 3 switches and firewalls.`);
+          errors.push({
+            text: `${model.label} can't plug into the WAN "${net.name}". WAN links only join routers, layer 3 switches and firewalls. Move it to a LAN.`,
+            deviceId: d.id,
+          });
         }
       }
-    } else if (nets.length === 0) {
-      errors.push(`${model.label} needs at least one network.`);
     }
   }
-  if (total > MAX_TOTAL) errors.push(`At most ${MAX_TOTAL} devices are supported.`);
+  if (total > MAX_TOTAL) errors.push({ text: `At most ${MAX_TOTAL} devices are supported.` });
   return errors;
 }
 
@@ -174,12 +219,16 @@ export function buildDesign(project: Project): Design {
   }
 }
 
-function build(project: Project): Design {
+function build(rawProject: Project): Design {
+  const { networks: normNets, devices: normDevs, notes } = normalize(rawProject);
+  const project: Project = { ...rawProject, networks: normNets, devices: normDevs };
   const errors = validate(project);
   if (errors.length > 0) {
-    return emptyDesign(project, errors.map((text) => ({ level: 'error' as const, text })));
+    const design = emptyDesign(project, errors.map((e) => ({ level: 'error' as const, text: e.text, deviceId: e.deviceId })));
+    design.project = project;
+    return design;
   }
-  const messages: Message[] = [];
+  const messages: Message[] = notes.map((text) => ({ level: 'info' as const, text }));
   const base = parseBase(project.baseBlock);
   const growth = Math.max(0, Math.min(200, project.growthPercent ?? 25));
   const networks = project.networks.map((n) => ({ ...n, name: n.name.trim() }));
@@ -235,15 +284,19 @@ function build(project: Project): Design {
   };
 
   // ---- 2. LAN wiring
+  /** Gateways past the first in a LAN: wired like end devices, given a static address. */
+  const demoted = new Map<string, string>(); // device name -> port on that device
   for (const lan of lans) {
     const members = insts.filter((i) => i.dev.networkIds.includes(lan.id));
     const gws = members.filter((i) => isGateway(i.dev.category));
-    if (gws.length > 1) {
-      throw new BuildError(
-        `LAN "${lan.name}" has more than one gateway (${gws.map((g) => g.dev.name).join(', ')}). Give each LAN one gateway and join routers with a WAN link.`,
-      );
-    }
     const gw = gws[0];
+    const extras = gws.slice(1);
+    if (extras.length > 0) {
+      messages.push({
+        level: 'info',
+        text: `LAN "${lan.name}" has ${gws.length} routers or firewalls. ${gw!.dev.name} is the gateway; ${extras.map((x) => x.dev.name).join(', ')} ${extras.length === 1 ? 'plugs' : 'plug'} into the LAN like ordinary devices.`,
+      });
+    }
     const switches = members.filter((i) => i.dev.category === 'switch' && i.dev.networkIds[0] === lan.id);
     const endpoints = members.filter((i) => isEndDevice(i.dev.category) && i.dev.networkIds[0] === lan.id);
     const gwIsL3 = gw?.dev.category === 'l3switch';
@@ -255,34 +308,39 @@ function build(project: Project): Design {
       });
     }
 
-    // How many ports are left for hosts if we use these hubs?
+    // How many ports are left for hosts if we use these hubs? Mirrors the wiring below:
+    // every switch gives up one port for its uplink, and with no gateway (or a full one)
+    // the first switch also gives up ports for the switches chained under it. Two ports per
+    // switch are kept aside as a safety margin so the wiring never paints itself into a corner.
     const hubModelFor = (list: Inst[]): number => {
       let cap = 0;
       list.forEach((s, idx) => {
-        let reserved = 0;
-        if (!gwIsL3) {
-          if (idx === 0 && gw) reserved += 1; // uplink to router
-          if (idx > 0) reserved += 1; // uplink to first switch
-          if (idx === 0) reserved += Math.max(0, list.length - 1); // children
+        let reserved: number;
+        if (gwIsL3) {
+          reserved = 1;
+        } else if (gw) {
+          reserved = 1; // uplink (star to the gateway, or chained)
+          if (idx === 0) reserved += Math.max(0, list.length - 1 - Math.max(0, gw.model.ports.length - 1));
         } else {
-          reserved += 1; // uplink to layer 3 switch
+          reserved = idx === 0 ? Math.max(0, list.length - 1) : 1;
         }
+        reserved += 1; // margin
         cap += Math.max(0, s.model.ports.length - reserved);
       });
       return cap;
     };
     const lastSwitch = switches[switches.length - 1];
-    const autoModel = lastSwitch ? lastSwitch.model.id : DEFAULT_SWITCH;
+    const autoModel = lastSwitch && lastSwitch.model.ports.length >= 8 ? lastSwitch.model.id : DEFAULT_SWITCH;
     const sw = [...switches];
     const l3Cap = gwIsL3 && gw ? freePorts(gw) : 0;
     // Layer 3 gateway: every L2 switch takes one of its ports; hosts can also plug straight in.
     const capacity = (): number => (gwIsL3 ? l3Cap - sw.length + hubModelFor(sw) : hubModelFor(sw));
-    if (endpoints.length > 0 && sw.length === 0 && !gwIsL3) {
+    if (endpoints.length + extras.length > 0 && sw.length === 0 && !gwIsL3) {
       const inst = addInst('switch', DEFAULT_SWITCH, [lan.id], { auto: true, autoReason: `No switch was given for LAN "${lan.name}", so one was added.` });
       sw.push(inst);
     }
     let guard = 0;
-    while (endpoints.length > capacity() && guard < 100) {
+    while (endpoints.length + extras.length > capacity() && guard < 100) {
       const inst = addInst('switch', autoModel, [lan.id], {
         auto: true,
         autoReason: `The switches in LAN "${lan.name}" ran out of ports for ${endpoints.length} end devices, so another switch was added.`,
@@ -306,21 +364,29 @@ function build(project: Project): Design {
     }
     if (gw && gwIsL3) {
       for (const s of sw) {
-        connect(gw, takePort(gw, 'first'), s, takePort(s, 'last'), lan.id, 'uplink');
+        // Star to the layer 3 switch while it has ports; otherwise hang the switch under a
+        // sibling that still has one free.
+        let hub: Inst | undefined = freePorts(gw) > 0 ? gw : undefined;
+        if (!hub) hub = sw.find((x) => x !== s && freePorts(x) > 0);
+        if (!hub) throw new BuildError(`Could not find a free port to link ${s.dev.name} in LAN "${lan.name}".`);
+        connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
       }
     } else if (sw.length > 1 && root) {
       for (const s of sw.slice(1)) {
         // Extra switches uplink straight to the gateway while it has free ports (the PT-style
-        // star a student draws by hand); only chain to the first switch when the gateway is full.
-        const hub = gw && freePorts(gw) > 0 ? gw : root;
+        // star a student draws by hand); then chain under the first switch with a free port.
+        let hub: Inst | undefined = gw && freePorts(gw) > 0 ? gw : undefined;
+        if (!hub) hub = sw.find((x) => x !== s && freePorts(x) > 0);
+        if (!hub) throw new BuildError(`Could not find a free port to link ${s.dev.name} in LAN "${lan.name}".`);
         connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
       }
     }
     const hubs: Inst[] = gwIsL3 && gw ? [gw, ...sw] : sw;
     let h = 0;
-    for (const e of endpoints) {
+    for (const e of [...endpoints, ...extras]) {
       // Spread end devices over the hubs round-robin, so with two switches each PC sits under
-      // its own switch - the picture a student draws by hand in Packet Tracer.
+      // its own switch - the picture a student draws by hand in Packet Tracer. Extra routers
+      // in the LAN wire up the same way, like ordinary devices.
       let tries = 0;
       while (tries < hubs.length && freePorts(hubs[h]) === 0) {
         h = (h + 1) % hubs.length;
@@ -330,6 +396,7 @@ function build(project: Project): Design {
       if (!hub || freePorts(hub) === 0) throw new BuildError(`Could not find a free switch port for ${e.dev.name} in LAN "${lan.name}".`);
       const ep = takePort(e, 'first');
       connect(e, ep, hub, takePort(hub, 'first'), lan.id, 'access');
+      if (isGateway(e.dev.category)) demoted.set(e.dev.name, ep);
       h = (h + 1) % hubs.length;
     }
   }
@@ -458,6 +525,10 @@ function build(project: Project): Design {
         addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static' });
       }
     }
+    for (const e of members.filter((i) => demoted.has(i.dev.name))) {
+      // Extra routers wired into the LAN get a fixed address on the port that links them in.
+      addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port: demoted.get(e.dev.name) });
+    }
     const clients = members.filter((i) => i.dev.category === 'pc' || i.dev.category === 'laptop');
     if (dhcp) {
       if (clients.length > 0) {
@@ -529,9 +600,18 @@ function build(project: Project): Design {
     edgeOf.set(edgeName, { ispName: isp.dev.name, ispIp: ispAddr.ip });
   }
   const hopsOf = new Map<string, Map<string, { ip: string; hops: number }>>();
-  for (const g of gateways) if (!ispNames.has(g.dev.name)) hopsOf.set(g.dev.name, firstHops(g.dev.name));
+  for (const g of gateways) if (!ispNames.has(g.dev.name) && !demoted.has(g.dev.name)) hopsOf.set(g.dev.name, firstHops(g.dev.name));
   for (const g of gateways) {
     if (ispNames.has(g.dev.name)) continue;
+    if (demoted.has(g.dev.name)) {
+      // A spare router wired into a LAN just needs a default route to that LAN's gateway.
+      const own = addresses.find((a) => a.device === g.dev.name && a.mode === 'static');
+      const sn = own ? placed.get(own.networkId) : undefined;
+      if (sn?.gateway) {
+        routes.push({ device: g.dev.name, destination: '0.0.0.0', mask: '0.0.0.0', nextHop: sn.gateway, why: `Send everything else to ${sn.gateway}, the gateway of ${sn.name}.` });
+      }
+      continue;
+    }
     const hops = hopsOf.get(g.dev.name)!;
     const mine = directNets(g.dev.name);
     for (const sn of subnets) {
