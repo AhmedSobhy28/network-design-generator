@@ -4,7 +4,7 @@
   --surface-2: #141d31;
   --border: #1f2a44;
   --text: #e6edf7;
-  --muted: #8493b0;
+  --muted: #a3b0cb;
   --primary: #22d3ee;
   --accent: #8b5cf6;
   --ok: #34d399;
@@ -15,9 +15,9 @@
   --server: #a78bfa;
   --pc: #fb923c;
   --firewall: #ff6b8b;
-  --font-head: 'Space Grotesk', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-head: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 }
 
 * {
