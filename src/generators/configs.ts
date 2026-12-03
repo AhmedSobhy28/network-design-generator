@@ -297,7 +297,7 @@ function firewall(design: Design, dev: PlacedDevice): ConfigLine[] {
   const names = asaNames(c);
   add(`hostname ${dev.name}`, 'Name the device.');
   add('enable password CHANGE_ME', 'Privileged-mode password. Replace the placeholder.');
-  add('! Syntax is for the ASA 5506-X. This tool could not check it in Packet Tracer.');
+  add('! Syntax is for the ASA 5506 (5506-X family). This tool could not check it in Packet Tracer.');
   for (const a of c.addrs) {
     const nm = names.get(a.port ?? '') ?? 'inside';
     add(`interface ${a.port}`);
