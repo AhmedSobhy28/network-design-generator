@@ -292,9 +292,9 @@ export const CATALOG: CatalogModel[] = [
     category: 'switch',
     label: 'PT-Switch',
     ptName: 'Switch-PT',
-    ports: range('FastEthernet0/', 1, 24),
+    ports: ['FastEthernet0/1', 'FastEthernet1/1', 'FastEthernet2/1', 'FastEthernet3/1', 'FastEthernet4/1', 'FastEthernet5/1'],
     evidence: 'pt-user',
-    note: 'Shows as "Switch-PT" once placed in your Packet Tracer workspace. It starts empty: open the Physical tab and install switch port modules before cabling. We assume 24 FastEthernet ports; the real port names depend on the modules you install.',
+    note: 'Shows as "Switch-PT" in your Packet Tracer workspace. Packet Tracer names its ports FastEthernet0/1, 1/1, 2/1 ... 5/1, so we plan with those 6 ports (one is the uplink). For more ports use a Cisco 2960.',
   },
   {
     id: 'PT-Bridge',
