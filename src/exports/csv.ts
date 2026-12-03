@@ -6,8 +6,8 @@ import type { MatrixRow } from '../generators/matrix';
  * endings, header row first.
  */
 export function cablingToCsv(rows: CablingRow[]): string {
-  const header = ['n', 'from', 'fromPort', 'to', 'toPort', 'cable', 'network', 'note'];
-  const lines = rows.map((r) => [String(r.n), r.from, r.fromPort, r.to, r.toPort, r.cable, r.network, r.note]);
+  const header = ['n', 'from', 'fromPort', 'to', 'toPort', 'cable', 'network', 'note', 'steps'];
+  const lines = rows.map((r) => [String(r.n), r.from, r.fromPort, r.to, r.toPort, r.cable, r.network, r.note, r.steps]);
   return toCsv(header, lines);
 }
 
