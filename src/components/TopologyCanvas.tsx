@@ -341,7 +341,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         edgeTypes={edgeTypes}
         fitView
         fitViewOptions={{ padding: 0.2 }}
-        minZoom={0.2}
+        minZoom={0.05}
         nodesConnectable={Boolean(edits)}
         proOptions={{ hideAttribution: true }}
       >
