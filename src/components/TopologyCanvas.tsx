@@ -5,6 +5,7 @@ import {
   Background,
   Controls,
   getStraightPath,
+  getSmoothStepPath,
   Handle,
   MarkerType,
   Position,
@@ -96,9 +97,39 @@ const ICON_R = 30;
 
 function PortEdge(props: EdgeProps): ReactElement {
   const { sourceX, sourceY, targetX, targetY, style, markerEnd, markerStart, id } = props;
+  const { zoom } = useViewport();
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
   const len = Math.hypot(dx, dy);
+  const elbow = (props.data as { elbow?: boolean } | undefined)?.elbow === true && Math.abs(dy) >= 60;
+  if (elbow) {
+    // Tidy tree: leave the upper device below its name, run along one shared bus line, and
+    // enter the lower device from the top. Siblings share the stem, so nothing crosses.
+    const downward = dy >= 0;
+    const ux = downward ? sourceX : targetX;
+    const uy = (downward ? sourceY : targetY) + 50;
+    const lx = downward ? targetX : sourceX;
+    const ly = (downward ? targetY : sourceY) - ICON_R;
+    const [p] = getSmoothStepPath({ sourceX: ux, sourceY: uy, sourcePosition: Position.Bottom, targetX: lx, targetY: ly, targetPosition: Position.Top, borderRadius: 0, offset: 0 });
+    const path = downward ? p : getSmoothStepPath({ sourceX: lx, sourceY: ly, sourcePosition: Position.Top, targetX: ux, targetY: uy, targetPosition: Position.Bottom, borderRadius: 0, offset: 0 })[0];
+    const eports = (props.data as { ports?: string[] } | undefined)?.ports;
+    const eshow = eports && eports.length === 2 && zoom >= 0.45;
+    const busY = (uy + ly) / 2;
+    const up = Math.abs(lx - ux) > 40 ? { x: ux + (lx - ux) * 0.3, y: busY - 9 } : { x: ux, y: uy + 16 };
+    const lo = { x: lx, y: ly - 14 };
+    const [first, second] = eports ?? ['', ''];
+    return (
+      <>
+        <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />
+        {eshow ? (
+          <EdgeLabelRenderer>
+            <span className="port-label" style={{ transform: `translate(-50%, -50%) translate(${up.x}px, ${up.y}px)` }}>{downward ? first : second}</span>
+            <span className="port-label" style={{ transform: `translate(-50%, -50%) translate(${lo.x}px, ${lo.y}px)` }}>{downward ? second : first}</span>
+          </EdgeLabelRenderer>
+        ) : null}
+      </>
+    );
+  }
   let sx = sourceX;
   let sy = sourceY;
   let tx = targetX;
@@ -112,7 +143,6 @@ function PortEdge(props: EdgeProps): ReactElement {
     ty -= uy * ICON_R;
   }
   const [path] = getStraightPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty });
-  const { zoom } = useViewport();
   const ports = (props.data as { ports?: string[] } | undefined)?.ports;
   // port names near each end of the cable, like the labels PT can show; hidden when too small to read
   const show = ports && ports.length === 2 && len > 110 && zoom >= 0.45;
@@ -189,7 +219,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         deletable: e.manual === true,
         selectable: e.manual === true,
         ariaLabel: `${e.source} to ${e.target}: ${e.label}, ${e.cable}`,
-        data: { dashed: st.dash !== undefined, core: e.kind !== 'access', ports: e.label.split(' | ') },
+        data: { elbow: e.manual !== true && e.cable !== 'Wireless', dashed: st.dash !== undefined, core: e.kind !== 'access', ports: e.label.split(' | ') },
         style: { stroke: st.color, strokeWidth: st.width ?? 2, strokeDasharray: st.dash },
         markerStart: { type: MarkerType.ArrowClosed, color: LINK_UP, width: 14, height: 14 },
         markerEnd: { type: MarkerType.ArrowClosed, color: LINK_UP, width: 14, height: 14 },
