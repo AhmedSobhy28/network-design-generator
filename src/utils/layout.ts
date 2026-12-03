@@ -4,10 +4,9 @@ import type { Design, PlacedDevice } from '../types/project';
 export interface GraphNode {
   id: string;
   label: string;
-  /** Packet Tracer model name(s) */
+  /** Packet Tracer model name */
   model: string;
   category: PlacedDevice['category'] | 'cloud';
-  /** Device names this node stands for (end devices are grouped per switch) */
   members: string[];
   ip?: string;
   auto?: boolean;
@@ -24,29 +23,24 @@ export interface GraphEdge {
   kind: 'access' | 'uplink' | 'wan';
 }
 
-const X_GAP = 280;
-const Y_GAP = 235;
+/** Horizontal space between two leaf columns, vertical space between levels. */
+const X_GAP = 190;
+const Y_GAP = 170;
 
 function short(port: string): string {
   return port.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').replace('Serial', 'Se');
 }
 
-function portSpan(ports: string[]): string {
-  if (new Set(ports).size === 1) return short(ports[0]);
-  const last = /(\d+)$/.exec(ports[ports.length - 1]);
-  return last ? `${short(ports[0])} - ${last[1]}` : `${short(ports[0])} ...`;
-}
-
 /**
- * Builds the diagram graph. Network devices are single nodes; end devices that hang off the same
- * switch (or gateway) with the same model are merged into one node so 40 PCs do not hide the picture.
- * The full per-cable table lives in the Cabling tab.
+ * Builds the diagram graph. Every device is its own node (PT draws each PC individually),
+ * and positions come from a tidy-tree walk: depth-first over the spanning tree, leaves take
+ * consecutive columns, parents sit centered over their children. For a tree topology that
+ * guarantees straight lines with no crossings - the same picture PT gives by hand.
  */
 export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const byName = new Map(design.devices.map((d) => [d.name, d]));
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
-  const nodeOfDevice = new Map<string, string>();
 
   const ipOf = (name: string): string | undefined => {
     const a = design.addresses.find((x) => x.device === name && (x.mode === 'gateway' || x.mode === 'mgmt'));
@@ -54,7 +48,6 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   };
 
   for (const d of design.devices) {
-    if (isEndDevice(d.category)) continue;
     nodes.push({
       id: d.name,
       label: d.name,
@@ -66,47 +59,9 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
       x: 0,
       y: 0,
     });
-    nodeOfDevice.set(d.name, d.name);
   }
 
-  // group end devices by (hub, model)
-  const groups = new Map<string, { hub: string; devs: PlacedDevice[]; ports: string[]; hubPorts: string[]; cable: string }>();
-  for (const l of design.links.filter((x) => x.kind === 'access')) {
-    const endIsFrom = isEndDevice(byName.get(l.from.device)!.category);
-    const end = endIsFrom ? l.from : l.to;
-    const hub = endIsFrom ? l.to : l.from;
-    const dev = byName.get(end.device)!;
-    const key = `${hub.device}|${dev.model}`;
-    const g = groups.get(key) ?? { hub: hub.device, devs: [], ports: [], hubPorts: [], cable: l.cable };
-    g.devs.push(dev);
-    g.ports.push(end.port);
-    g.hubPorts.push(hub.port);
-    groups.set(key, g);
-  }
-  // end devices that have no link (should not happen) are still shown
-  for (const [key, g] of groups) {
-    const id = `grp:${key}`;
-    const names = g.devs.map((d) => d.name);
-    nodes.push({
-      id,
-      label: g.devs.length > 1 ? `${g.devs[0].category.toUpperCase()} x${g.devs.length}` : names[0],
-      model: g.devs[0].ptName,
-      category: g.devs[0].category,
-      members: names,
-      x: 0,
-      y: 0,
-    });
-    for (const n of names) nodeOfDevice.set(n, id);
-    edges.push({
-      id: `e:${id}`,
-      source: g.hub,
-      target: id,
-      label: `${portSpan(g.hubPorts)} | ${portSpan(g.ports)}`,
-      cable: g.cable,
-      kind: 'access',
-    });
-  }
-  for (const l of design.links.filter((x) => x.kind !== 'access')) {
+  for (const l of design.links) {
     edges.push({
       id: l.id,
       source: l.from.device,
@@ -117,55 +72,76 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     });
   }
 
-  // levels: BFS over the non-end graph from the internet node (or the first gateway)
+  // spanning tree: BFS from the internet cloud (or the first gateway), children sorted by name
+  const parent = new Map<string, string>();
   const level = new Map<string, number>();
-  const adj = new Map<string, string[]>();
+  const children = new Map<string, string[]>();
+  const adj = new Map<string, { id: string; kind: GraphEdge['kind'] }[]>();
   for (const e of edges) {
-    adj.set(e.source, [...(adj.get(e.source) ?? []), e.target]);
-    adj.set(e.target, [...(adj.get(e.target) ?? []), e.source]);
+    adj.set(e.source, [...(adj.get(e.source) ?? []), { id: e.target, kind: e.kind }]);
+    adj.set(e.target, [...(adj.get(e.target) ?? []), { id: e.source, kind: e.kind }]);
   }
-  const isEndNode = (id: string): boolean => id.startsWith('grp:');
-  const rootCandidates = nodes.filter((n) => n.category === 'cloud').concat(nodes.filter((n) => isGateway(n.category as PlacedDevice['category']) && n.category !== 'cloud'));
-  const rest = nodes.filter((n) => !isEndNode(n.id));
-  for (const start of [...rootCandidates, ...rest]) {
-    if (level.has(start.id)) continue;
-    level.set(start.id, 0);
-    const q = [start.id];
+  const rankOf = (id: string): number => {
+    const d = byName.get(id);
+    if (!d) return 5;
+    if (d.auto && id.startsWith('ISP')) return 0;
+    if (isGateway(d.category)) return 1;
+    if (isEndDevice(d.category)) return 4;
+    return 3;
+  };
+  const roots = nodes
+    .map((n) => n.id)
+    .sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b));
+  for (const root of roots) {
+    if (level.has(root)) continue;
+    level.set(root, 0);
+    const q = [root];
     while (q.length) {
       const cur = q.shift()!;
-      for (const nb of adj.get(cur) ?? []) {
-        if (isEndNode(nb) || level.has(nb)) continue;
+      const nbs = (adj.get(cur) ?? [])
+        .map((x) => x.id)
+        .filter((id) => !level.has(id))
+        .sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b));
+      for (const nb of nbs) {
         level.set(nb, (level.get(cur) ?? 0) + 1);
+        parent.set(nb, cur);
+        children.set(cur, [...(children.get(cur) ?? []), nb]);
         q.push(nb);
       }
     }
   }
-  for (const n of nodes.filter((x) => isEndNode(x.id))) {
-    const hub = edges.find((e) => e.target === n.id)?.source ?? '';
-    level.set(n.id, (level.get(hub) ?? 0) + 1);
-  }
-  const rows = new Map<number, GraphNode[]>();
-  for (const n of nodes) {
-    const lv = level.get(n.id) ?? 0;
-    rows.set(lv, [...(rows.get(lv) ?? []), n]);
-  }
-  // order each row by the position of the parent to reduce crossings
+
+  // tidy layout: leaves take consecutive columns; parents center over their children
   const xOf = new Map<string, number>();
-  for (const lv of [...rows.keys()].sort((a, b) => a - b)) {
-    const row = rows.get(lv)!;
-    row.sort((a, b) => {
-      const pa = edges.find((e) => e.target === a.id || e.source === a.id);
-      const pb = edges.find((e) => e.target === b.id || e.source === b.id);
-      const ax = pa ? xOf.get(pa.source === a.id ? pa.target : pa.source) ?? 0 : 0;
-      const bx = pb ? xOf.get(pb.source === b.id ? pb.target : pb.source) ?? 0 : 0;
-      return ax - bx || a.id.localeCompare(b.id);
-    });
-    const width = (row.length - 1) * X_GAP;
-    row.forEach((n, i) => {
-      n.x = i * X_GAP - width / 2;
-      n.y = lv * Y_GAP;
-      xOf.set(n.id, n.x);
-    });
+  let leaf = 0;
+  let cursor = 0; // x offset between disconnected trees
+  const place = (id: string, offset: number): number => {
+    const kids = children.get(id) ?? [];
+    let x: number;
+    if (kids.length === 0) {
+      x = offset + leaf * X_GAP;
+      leaf += 1;
+    } else {
+      const xs = kids.map((k) => place(k, offset));
+      x = (xs[0] + xs[xs.length - 1]) / 2;
+    }
+    xOf.set(id, x);
+    return x;
+  };
+  for (const root of roots) {
+    if (xOf.has(root)) continue;
+    leaf = 0;
+    place(root, cursor);
+    // re-center this tree so its root column count starts right after the previous tree
+    const xs = [...xOf.entries()].filter(([id]) => level.get(id) !== undefined).map(([, x]) => x);
+    cursor = Math.max(...xs) + X_GAP * 1.5;
+  }
+  // center the whole drawing on x = 0
+  const all = [...xOf.values()];
+  const mid = (Math.min(...all) + Math.max(...all)) / 2;
+  for (const n of nodes) {
+    n.x = (xOf.get(n.id) ?? 0) - mid;
+    n.y = (level.get(n.id) ?? 0) * Y_GAP;
   }
   return { nodes, edges };
 }
