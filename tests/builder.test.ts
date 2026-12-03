@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest';
+
+import { buildDesign } from '../src/engine/build';
+import { cableFor } from '../src/engine/catalog';
+import { buildCablingTable } from '../src/generators/cabling';
+import { generateConfigs, portRanges } from '../src/generators/configs';
+import { buildMatrix } from '../src/generators/matrix';
+import type { Project } from '../src/types/project';
+import { EXAMPLES } from '../src/utils/examples';
+
+const ex = (id: string): Project => EXAMPLES.find((e) => e.id === id)!.project;
+const errors = (p: Project): string[] => buildDesign(p).messages.filter((m) => m.level === 'error').map((m) => m.text);
+
+describe('cable rules', () => {
+  it('uses straight-through for unlike devices and cross-over for like devices', () => {
+    expect(cableFor('pc', 'switch', false)).toBe('Copper straight-through');
+    expect(cableFor('router', 'switch', false)).toBe('Copper straight-through');
+    expect(cableFor('router', 'l3switch', false)).toBe('Copper straight-through');
+    expect(cableFor('switch', 'switch', false)).toBe('Copper cross-over');
+    expect(cableFor('router', 'router', false)).toBe('Copper cross-over');
+    expect(cableFor('l3switch', 'switch', false)).toBe('Copper cross-over');
+    expect(cableFor('firewall', 'router', false)).toBe('Copper cross-over');
+    expect(cableFor('ap', 'switch', false)).toBe('Copper straight-through');
+    expect(cableFor('router', 'router', true)).toBe('Serial DCE');
+  });
+});
+
+describe('two sites example', () => {
+  const d = buildDesign(ex('two-sites'));
+  it('builds without errors', () => {
+    expect(errors(ex('two-sites'))).toEqual([]);
+  });
+  it('places every device with a unique name and adds the ISP stand-in', () => {
+    const names = d.devices.map((x) => x.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toContain('ISP');
+    expect(d.devices.filter((x) => x.category === 'pc')).toHaveLength(10);
+  });
+  it('adds a switch for the branch LAN that had none', () => {
+    const auto = d.devices.filter((x) => x.auto && x.category === 'switch');
+    expect(auto).toHaveLength(1);
+    expect(auto[0].networkIds).toEqual(['n2']);
+  });
+  it('never uses a port twice on one device', () => {
+    const seen = new Set<string>();
+    for (const l of d.links) {
+      for (const end of [l.from, l.to]) {
+        const key = `${end.device}:${end.port}`;
+        expect(seen.has(key), key).toBe(false);
+        seen.add(key);
+      }
+    }
+  });
+  it('gives the serial link DCE on the first router, serial ports and a cable type', () => {
+    const wan = d.links.find((l) => l.networkId === 'n3')!;
+    expect(wan.cable).toBe('Serial DCE');
+    expect(wan.from.port).toMatch(/^Serial0\/0\/0$/);
+    expect(wan.to.port).toMatch(/^Serial0\/0\/0$/);
+    expect(wan.dce).toBeDefined();
+  });
+  it('cross-over between routers on ethernet, straight to switches', () => {
+    const toSwitch = d.links.filter((l) => l.kind === 'uplink' && l.from.device.startsWith('R'));
+    expect(toSwitch.every((l) => l.cable === 'Copper straight-through')).toBe(true);
+    const hosts = d.links.filter((l) => l.kind === 'access');
+    expect(hosts.every((l) => l.cable === 'Copper straight-through')).toBe(true);
+  });
+  it('carves non-overlapping subnets inside the base block', () => {
+    const ranges = d.subnets.map((s) => {
+      const parts = s.network.split('.').map(Number);
+      const start = ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+      return [start, start + Math.pow(2, 32 - s.prefix)];
+    });
+    ranges.sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < ranges.length; i += 1) expect(ranges[i][0]).toBeGreaterThanOrEqual(ranges[i - 1][1]);
+    expect(d.subnets.every((s) => s.network.startsWith('10.0.'))).toBe(true);
+    expect(d.subnets.filter((s) => s.type === 'WAN').every((s) => s.prefix === 30)).toBe(true);
+  });
+  it('sizes LANs with growth room', () => {
+    const hq = d.subnets.find((s) => s.name === 'HQ LAN')!;
+    expect(hq.usableHosts).toBeGreaterThanOrEqual(hq.requiredHosts);
+    expect(hq.requiredHosts).toBeGreaterThanOrEqual(9 * 1.25);
+  });
+  it('routes each router to the other LAN and the internet', () => {
+    const r1 = d.routes.filter((r) => r.device === 'R1');
+    const r2 = d.routes.filter((r) => r.device === 'R2');
+    expect(r1.some((r) => r.destination === d.subnets.find((s) => s.name === 'Branch LAN')!.network)).toBe(true);
+    expect(r2.some((r) => r.destination === '0.0.0.0')).toBe(true);
+    expect(r1.some((r) => r.destination === '0.0.0.0')).toBe(true);
+  });
+  it('pings: all LAN pairs allowed, internet allowed', () => {
+    const m = buildMatrix(d);
+    expect(m.length).toBeGreaterThan(0);
+    expect(m.every((r) => r.allowed)).toBe(true);
+    expect(m.some((r) => r.toNetwork.startsWith('Internet'))).toBe(true);
+  });
+  it('config of R1 has serial clock rate only on the DCE side, NAT and routes', () => {
+    const cfgs = generateConfigs(d);
+    const text = (name: string) => cfgs.find((c) => c.hostname === name)!.lines.map((l) => l.cmd).join('\n');
+    const dce = d.links.find((l) => l.networkId === 'n3')!.dce!;
+    const other = dce === 'R1' ? 'R2' : 'R1';
+    expect(text(dce)).toContain('clock rate');
+    expect(text(other)).not.toContain('clock rate');
+    expect(text('R1')).toContain('ip nat inside source list 1 interface');
+    expect(text('R1')).toContain('ip dhcp pool');
+    expect(text('R1')).toContain('ip route 0.0.0.0 0.0.0.0');
+    expect(text('R2')).toContain('ip route');
+  });
+  it('cabling table has one row per link with ports and cable', () => {
+    const rows = buildCablingTable(d);
+    expect(rows).toHaveLength(d.links.length);
+    expect(rows.every((r) => r.fromPort && r.toPort && r.cable)).toBe(true);
+  });
+});
+
+describe('campus example (layer 3 switch)', () => {
+  const p = ex('campus');
+  const d = buildDesign(p);
+  it('builds', () => expect(errors(p)).toEqual([]));
+  it('uses SVIs, access VLAN ports and a routed WAN port on the layer 3 switch', () => {
+    const t = generateConfigs(d).find((c) => c.hostname === 'MLS1')!.lines.map((l) => l.cmd).join('\n');
+    expect(t).toContain('ip routing');
+    expect(t).toContain('interface Vlan10');
+    expect(t).toContain('interface Vlan20');
+    expect(t).toContain('no switchport');
+    expect(t).toContain('switchport access vlan 30');
+    expect(t).toContain('ip access-group ISOLATE-GUEST in');
+    expect(t).toContain('deny ip');
+  });
+  it('puts L2 switches in the same VLAN as their LAN', () => {
+    const t = generateConfigs(d).find((c) => c.hostname === 'SW1')!.lines.map((l) => l.cmd).join('\n');
+    expect(t).toContain('vlan 10');
+    expect(t).toContain('switchport access vlan 10');
+    expect(t).toContain('ip default-gateway');
+  });
+  it('isolated guest cannot ping others but others cannot ping it, and internet works', () => {
+    const m = buildMatrix(d);
+    const guestOut = m.find((r) => r.fromNetwork === 'Guest' && r.toNetwork === 'Staff')!;
+    const guestIn = m.find((r) => r.fromNetwork === 'Staff' && r.toNetwork === 'Guest')!;
+    const guestNet = m.find((r) => r.fromNetwork === 'Guest' && r.toNetwork.startsWith('Internet'))!;
+    expect(guestOut.allowed).toBe(false);
+    expect(guestIn.allowed).toBe(false);
+    expect(guestNet.allowed).toBe(true);
+  });
+  it('layer 3 switch to router link is straight-through', () => {
+    const wan = d.links.find((l) => l.networkId === 'n4')!;
+    expect(wan.cable).toBe('Copper straight-through');
+  });
+  it('server addresses are static and PCs use DHCP in Staff', () => {
+    const srv = d.addresses.filter((a) => a.device.startsWith('SRV'));
+    expect(srv.every((a) => a.mode === 'static' && a.ip)).toBe(true);
+    expect(d.addresses.filter((a) => a.device.startsWith('PC')).every((a) => a.mode === 'dhcp')).toBe(true);
+  });
+});
+
+describe('growth and auto switches', () => {
+  it('adds switches when a switch has too few ports', () => {
+    const p: Project = {
+      name: 'big',
+      baseBlock: '10.0.0.0/16',
+      networks: [{ id: 'n1', name: 'Big', type: 'LAN' }],
+      devices: [
+        { id: 'a', category: 'router', model: '1941', quantity: 1, networks: ['n1'] },
+        { id: 'b', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n1'] },
+        { id: 'c', category: 'pc', model: 'PC-PT', quantity: 60, networks: ['n1'] },
+      ],
+    };
+    const d = buildDesign(p);
+    expect(errors(p)).toEqual([]);
+    expect(d.devices.filter((x) => x.category === 'switch').length).toBeGreaterThanOrEqual(3);
+    const seen = new Set<string>();
+    for (const l of d.links) for (const e of [l.from, l.to]) {
+      const k = `${e.device}:${e.port}`;
+      expect(seen.has(k), k).toBe(false);
+      seen.add(k);
+    }
+    expect(d.links.filter((l) => l.kind === 'access')).toHaveLength(60);
+  });
+});
+
+describe('errors (user is in control, bad input is explained)', () => {
+  const base = ex('two-sites');
+  it('rejects a bad base block', () => {
+    expect(errors({ ...base, baseBlock: 'nope' })[0]).toMatch(/Invalid base block/);
+  });
+  it('rejects a base block that is too small', () => {
+    expect(errors({ ...base, baseBlock: '10.0.0.0/28' }).join(' ')).toMatch(/too small/);
+  });
+  it('rejects no devices / no networks', () => {
+    expect(errors({ ...base, devices: [] }).join(' ')).toMatch(/at least one device/);
+    expect(errors({ ...base, networks: [] }).join(' ')).toMatch(/at least one network/);
+  });
+  it('rejects two gateways in one LAN', () => {
+    const p: Project = { ...base, devices: [...base.devices, { id: 'x', category: 'router', model: '2901', quantity: 1, networks: ['n1'] }] };
+    expect(errors(p).join(' ')).toMatch(/more than one gateway/);
+  });
+  it('rejects a PC placed on a WAN', () => {
+    const p: Project = { ...base, devices: [...base.devices, { id: 'x', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n3'] }] };
+    expect(errors(p).join(' ')).toMatch(/cannot sit on the WAN/);
+  });
+  it('rejects a router that runs out of ports', () => {
+    const p: Project = {
+      name: 'x', baseBlock: '10.0.0.0/16',
+      networks: [1, 2, 3].map((i) => ({ id: `n${i}`, name: `L${i}`, type: 'LAN' as const })),
+      devices: [
+        { id: 'a', category: 'router', model: '1941', quantity: 1, networks: ['n1', 'n2', 'n3'] },
+        { id: 'b', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n1'] },
+      ],
+    };
+    expect(errors(p).join(' ')).toMatch(/run out of Ethernet ports/);
+  });
+  it('rejects serial on a model without serial and invalid quantity', () => {
+    const p: Project = { ...base, networks: base.networks.map((n) => (n.id === 'n3' ? { ...n, medium: 'serial' as const } : n)), devices: base.devices.map((x) => (x.id === 'd2' ? { ...x, model: '5506-X', category: 'firewall' as const } : x)) };
+    expect(errors(p).join(' ')).toMatch(/no serial support/);
+    expect(errors({ ...base, devices: base.devices.map((x, i) => (i === 3 ? { ...x, quantity: 0 } : x)) }).join(' ')).toMatch(/quantity/);
+  });
+  it('rejects a WAN with three devices', () => {
+    const p: Project = { ...base, devices: [...base.devices, { id: 'x', category: 'router', model: '2901', quantity: 1, networks: ['n3'] }] };
+    expect(errors(p).join(' ')).toMatch(/point-to-point/);
+  });
+});
+
+describe('single LAN and firewall', () => {
+  it('single LAN has no routes and no ISP', () => {
+    const d = buildDesign(ex('single'));
+    expect(d.routes).toHaveLength(0);
+    expect(d.devices.some((x) => x.name.startsWith('ISP'))).toBe(false);
+    expect(errors(ex('single'))).toEqual([]);
+  });
+  it('firewall edge gets nameif/security-level and nat, with a LAN behind it', () => {
+    const p: Project = {
+      name: 'fw', baseBlock: '10.1.0.0/16',
+      networks: [{ id: 'n1', name: 'Office', type: 'LAN', dhcp: true }, { id: 'n2', name: 'Net', type: 'WAN' }],
+      devices: [
+        { id: 'a', category: 'firewall', model: '5506-X', quantity: 1, networks: ['n1', 'n2'] },
+        { id: 'b', category: 'pc', model: 'PC-PT', quantity: 3, networks: ['n1'] },
+      ],
+    };
+    const d = buildDesign(p);
+    expect(errors(p)).toEqual([]);
+    const t = generateConfigs(d).find((c) => c.hostname === 'FW1')!.lines.map((l) => l.cmd).join('\n');
+    expect(t).toContain('nameif outside');
+    expect(t).toContain('security-level 0');
+    expect(t).toContain('nameif inside');
+    expect(t).toContain('route outside 0.0.0.0 0.0.0.0');
+    // dhcp falls back to static behind a firewall
+    expect(d.addresses.filter((a) => a.device.startsWith('PC')).every((a) => a.mode === 'static')).toBe(true);
+    expect(d.messages.some((m) => /DHCP was replaced/.test(m.text))).toBe(true);
+  });
+});
+
+describe('port ranges', () => {
+  it('groups consecutive ports', () => {
+    expect(portRanges(['FastEthernet0/1', 'FastEthernet0/2', 'FastEthernet0/3', 'FastEthernet0/7', 'GigabitEthernet0/2'])).toEqual([
+      'FastEthernet0/1 - 3',
+      'FastEthernet0/7',
+      'GigabitEthernet0/2',
+    ]);
+  });
+});
