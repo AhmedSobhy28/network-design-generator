@@ -19,10 +19,10 @@ export function buildDescribePrompt(text: string): string {
   const kinds = AREA_DEVICES.map((d) => `"${d.category}" (${d.label})`).join(', ');
   return [
     'You turn a plain-language description of a computer network into a small JSON object. Answer with JSON only, no prose, no code fence.',
-    'Shape: {"name": string, "internet": boolean, "areas": [{"name": string, "devices": {"pc": number, "laptop": number, "server": number, "printer": number, "ipphone": number, "ap": number, "other": number}}]}',
+    'Shape: {"name": string, "internet": boolean, "areas": [{"name": string, "devices": {"pc": number, "laptop": number, "server": number, "printer": number, "ipphone": number, "ap": number, "camera": number, "sensor": number, "other": number}}]}',
     'Rules:',
     `- An area is one place that gets its own switch and its own subnet: an office, a floor, a room, a department, a building. Use between 1 and ${MAX_AREAS} areas. Merge small places together when there would be more.`,
-    `- Device kinds you may use: ${kinds}. Use "other" for anything wired that is not in the list (a camera, a sensor, a smart TV, a fingerprint reader, a thermostat) and "ap" for wireless access points and Wi-Fi routers.`,
+    `- Device kinds you may use: ${kinds}. Use "camera" for IP cameras, "sensor" for smart sensors (door, motion, temperature), "other" for anything else wired that is not in the list (a smart TV, a fingerprint reader, a thermostat) and "ap" for wireless access points and Wi-Fi routers.`,
     '- Phones and tablets that connect over Wi-Fi are "laptop". Count every device the person mentions. Do not invent devices they did not ask for, except one access point per area when they ask for Wi-Fi.',
     '- Do not put routers or switches in the list: the program adds them.',
     '- "internet" is true when the person mentions internet access, an ISP or the cloud, otherwise false.',
