@@ -7,6 +7,7 @@ import { generateConfigs, portRanges } from '../src/generators/configs';
 import { buildMatrix } from '../src/generators/matrix';
 import type { Project } from '../src/types/project';
 import { EXAMPLES } from '../src/utils/examples';
+import { intToIp, ipToInt } from '../src/utils/ipv4';
 
 const ex = (id: string): Project => EXAMPLES.find((e) => e.id === id)!.project;
 const errors = (p: Project): string[] => buildDesign(p).messages.filter((m) => m.level === 'error').map((m) => m.text);
@@ -92,6 +93,15 @@ describe('two sites example', () => {
     expect(m.length).toBeGreaterThan(0);
     expect(m.every((r) => r.allowed)).toBe(true);
     expect(m.some((r) => r.toNetwork.startsWith('Internet'))).toBe(true);
+  });
+  it('same-LAN ping to a DHCP host targets its expected pool address, not the gateway', () => {
+    const m = buildMatrix(d);
+    const row = m.find((r) => r.from === 'PC1' && r.to === 'PC2')!;
+    const hq = d.subnets.find((s) => s.name === 'HQ LAN')!;
+    const expected = intToIp(ipToInt(hq.dhcpRange!.first) + 1);
+    expect(row.target).toBe(expected);
+    expect(row.pingCommand).toBe(`ping ${expected}`);
+    expect(row.reason).toContain('Expected DHCP address');
   });
   it('config of R1 has serial clock rate only on the DCE side, NAT and routes', () => {
     const cfgs = generateConfigs(d);
@@ -255,5 +265,14 @@ describe('port ranges', () => {
       'FastEthernet0/7',
       'GigabitEthernet0/2',
     ]);
+  });
+});
+
+describe('cabling steps', () => {
+  it('tells the user what to click in Packet Tracer', () => {
+    const rows = buildCablingTable(buildDesign(ex('two-sites')));
+    expect(rows[0].steps).toMatch(/^Choose the .* cable, click .*, pick .*, then click .* and pick .*\.$/);
+    const serial = rows.find((r) => r.cable === 'Serial DCE')!;
+    expect(serial.steps).toContain('Serial DCE');
   });
 });
