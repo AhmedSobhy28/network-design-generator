@@ -14,24 +14,26 @@ import '@xyflow/react/dist/style.css';
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 
-import type { Device, Link, NetworkDesign } from '../types/network';
-import { layoutDevices } from '../utils/layout';
+import type { Design } from '../types/project';
+import { buildGraph } from '../utils/layout';
+import type { GraphNode } from '../utils/layout';
 import { DeviceIcon } from './icons/DeviceIcons';
 
-type DeviceNodeData = { device: Device } & Record<string, unknown>;
+type DeviceNodeData = { node: GraphNode } & Record<string, unknown>;
 type DeviceNode = Node<DeviceNodeData, 'device'>;
 
 function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
-  const d = data.device;
+  const d = data.node;
   return (
-    <div className="dev-node">
+    <div className="dev-node" title={d.members.join(', ')}>
       <Handle type="target" position={Position.Top} />
-      <DeviceIcon kind={d.kind} size={60} />
+      <DeviceIcon kind={d.category} size={60} />
       <div className="dev-name">
-        {d.name}
-        {d.count && d.count > 1 ? <span className="badge">x{d.count}</span> : null}
+        {d.label}
+        {d.auto ? <span className="badge">auto</span> : null}
       </div>
       <div className="dev-model">{d.model}</div>
+      {d.members.length > 1 ? <div className="dev-model mono">{d.members[0]} to {d.members[d.members.length - 1]}</div> : null}
       {d.ip ? <div className="dev-ip mono">{d.ip}</div> : null}
       <Handle type="source" position={Position.Bottom} />
     </div>
@@ -68,40 +70,43 @@ function PortEdge(props: EdgeProps): ReactElement {
 
 const edgeTypes = { port: PortEdge };
 
-const EDGE_COLORS: Record<Link['kind'], string> = {
-  routed: '#22D3EE',
-  trunk: '#8B5CF6',
-  uplink: '#8B5CF6',
-  access: '#8493B0',
+const CABLE_STYLE: Record<string, { color: string; dash?: string }> = {
+  'Copper straight-through': { color: '#8FA3C7' },
+  'Copper cross-over': { color: '#22D3EE', dash: '7 5' },
+  'Serial DCE': { color: '#FF6B8B' },
+  Console: { color: '#FBBF24', dash: '2 4' },
 };
 
-function buildGraph(design: NetworkDesign): { nodes: DeviceNode[]; edges: Edge[] } {
-  const pos = new Map(layoutDevices(design.devices).map((p) => [p.id, p]));
-  const nodes: DeviceNode[] = design.devices.map((device) => ({
-    id: device.id,
+function toFlow(design: Design): { nodes: DeviceNode[]; edges: Edge[] } {
+  const g = buildGraph(design);
+  const nodes: DeviceNode[] = g.nodes.map((n) => ({
+    id: n.id,
     type: 'device',
-    position: { x: pos.get(device.id)?.x ?? 0, y: pos.get(device.id)?.y ?? 0 },
-    data: { device },
+    position: { x: n.x, y: n.y },
+    data: { node: n },
   }));
-  const edges: Edge[] = design.links.map((l) => ({
-    id: l.id,
-    source: l.from.device,
-    target: l.to.device,
-    type: 'port',
-    label: `${l.from.port} | ${l.to.port}`,
-    animated: l.kind !== 'access',
-    style: { stroke: EDGE_COLORS[l.kind], strokeWidth: 2 },
-    markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLORS[l.kind], width: 12, height: 12 },
-  }));
+  const edges: Edge[] = g.edges.map((e) => {
+    const st = CABLE_STYLE[e.cable] ?? CABLE_STYLE['Copper straight-through'];
+    return {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      type: 'port',
+      label: e.label,
+      animated: e.kind === 'wan',
+      style: { stroke: st.color, strokeWidth: 2, strokeDasharray: st.dash },
+      markerEnd: { type: MarkerType.ArrowClosed, color: st.color, width: 12, height: 12 },
+    };
+  });
   return { nodes, edges };
 }
 
-export function TopologyCanvas({ design }: { design: NetworkDesign }): ReactElement {
-  const { nodes, edges } = useMemo(() => buildGraph(design), [design]);
+export function TopologyCanvas({ design }: { design: Design }): ReactElement {
+  const { nodes, edges } = useMemo(() => toFlow(design), [design]);
   return (
     <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology">
       <ReactFlow
-        key={design.devices.map((d) => d.id).join('|')}
+        key={nodes.map((d) => d.id).join('|')}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -116,9 +121,10 @@ export function TopologyCanvas({ design }: { design: NetworkDesign }): ReactElem
         <Controls showInteractive={false} />
       </ReactFlow>
       <ul className="legend">
-        <li><i style={{ background: '#22D3EE' }} /> routed /30</li>
-        <li><i style={{ background: '#8B5CF6' }} /> trunk</li>
-        <li><i style={{ background: '#8493B0' }} /> access</li>
+        <li><i style={{ background: '#8FA3C7' }} /> straight-through</li>
+        <li><i style={{ background: '#22D3EE' }} /> cross-over</li>
+        <li><i style={{ background: '#FF6B8B' }} /> serial DCE</li>
+        <li className="mono">label = port on the upper device | port on the lower device</li>
       </ul>
     </div>
   );
