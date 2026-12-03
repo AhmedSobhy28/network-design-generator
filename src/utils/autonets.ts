@@ -1,3 +1,4 @@
+import { buildDesign } from '../engine/build';
 import { isGateway } from '../engine/catalog';
 import type { DeviceInput, NetworkInput, Project } from '../types/project';
 
@@ -34,56 +35,79 @@ export function autoNetworks(input: Project): AutoResult {
     notes.push('No switch yet, so everything is one network and the program adds a switch for you.');
     return finish(input, 1);
   }
-  const lans: NetworkInput[] = Array.from({ length: switchCount }, (_, i) => ({ id: `n${i + 1}`, name: `Network ${i + 1}`, type: 'LAN', dhcp: false }));
-  const devices: DeviceInput[] = [];
-  let seq = 0;
-  const nid = (): string => `a${(seq += 1)}`;
-  // one switch per LAN, in the order of the rows
-  let li = 0;
-  for (const r of switchRows) for (let k = 0; k < r.quantity; k += 1) devices.push({ id: nid(), category: 'switch', model: r.model, quantity: 1, networks: [lans[li++].id] });
-  const nets: NetworkInput[] = [...lans];
-  if (gwCount <= 1) {
-    // gateways head every LAN
-    for (const g of gateways) devices.push({ id: nid(), category: g.category, model: g.model, quantity: g.quantity, networks: lans.map((l) => l.id) });
-  } else {
-    // Several routers: the last one is the centre when there are three or more, the others are
-    // edge routers that each head a share of the switches. Edge routers meet at the centre by a
-    // link each; with exactly two routers they are joined directly.
-    const list: { category: DeviceInput['category']; model: string }[] = [];
-    for (const g of gateways) for (let k = 0; k < g.quantity; k += 1) list.push({ category: g.category, model: g.model });
-    const centre = list.length >= 3 ? list[list.length - 1] : null;
-    const edges = centre ? list.slice(0, -1) : list;
-    const own: string[][] = edges.map(() => []);
-    lans.forEach((l, i) => own[Math.min(edges.length - 1, Math.floor((i * edges.length) / lans.length))].push(l.id));
-    const wanIds: string[] = [];
-    if (centre) {
-      edges.forEach((_, e) => {
-        const w: NetworkInput = { id: `w${e + 1}`, name: `Link R${e + 1}-R${list.length}`, type: 'WAN', medium: 'ethernet' };
+  const layout = (lanCount: number): { nets: NetworkInput[]; devices: DeviceInput[]; heavy: boolean } => {
+    const lans: NetworkInput[] = Array.from({ length: lanCount }, (_, i) => ({ id: `n${i + 1}`, name: `Network ${i + 1}`, type: 'LAN', dhcp: false }));
+    const devices: DeviceInput[] = [];
+    let seq = 0;
+    const nid = (): string => `a${(seq += 1)}`;
+    // switches in row order; with fewer LANs than switches, neighbours share a LAN
+    let si = 0;
+    for (const r of switchRows) for (let k = 0; k < r.quantity; k += 1) devices.push({ id: nid(), category: 'switch', model: r.model, quantity: 1, networks: [lans[Math.floor((si++ * lanCount) / switchCount)].id] });
+    const nets: NetworkInput[] = [...lans];
+    let heavy = false;
+    if (gwCount <= 1) {
+      for (const g of gateways) devices.push({ id: nid(), category: g.category, model: g.model, quantity: g.quantity, networks: lans.map((l) => l.id) });
+    } else {
+      // Several routers: the last one is the centre when there are three or more, the others are
+      // edge routers that each head a share of the LANs. Edge routers meet at the centre by a
+      // link each; with exactly two routers they are joined directly.
+      const list: { category: DeviceInput['category']; model: string }[] = [];
+      for (const g of gateways) for (let k = 0; k < g.quantity; k += 1) list.push({ category: g.category, model: g.model });
+      const centre = list.length >= 3 ? list[list.length - 1] : null;
+      const edges = centre ? list.slice(0, -1) : list;
+      const own: string[][] = edges.map(() => []);
+      lans.forEach((l, i) => own[Math.min(edges.length - 1, Math.floor((i * edges.length) / lans.length))].push(l.id));
+      const wanIds: string[] = [];
+      if (centre) {
+        edges.forEach((_, e) => {
+          const w: NetworkInput = { id: `w${e + 1}`, name: `Link R${e + 1}-R${list.length}`, type: 'WAN', medium: 'ethernet' };
+          nets.push(w);
+          wanIds.push(w.id);
+        });
+      } else {
+        const w: NetworkInput = { id: 'w1', name: 'Link R1-R2', type: 'WAN', medium: 'ethernet' };
         nets.push(w);
         wanIds.push(w.id);
-      });
-    } else {
-      const w: NetworkInput = { id: 'w1', name: 'Link R1-R2', type: 'WAN', medium: 'ethernet' };
-      nets.push(w);
-      wanIds.push(w.id);
+      }
+      edges.forEach((r, e) => devices.push({ id: nid(), category: r.category, model: r.model, quantity: 1, networks: [...own[e], centre ? wanIds[e] : wanIds[0]] }));
+      if (centre) devices.push({ id: nid(), category: centre.category, model: centre.model, quantity: 1, networks: [...wanIds] });
+      heavy = own.some((o) => o.length > 2);
     }
-    edges.forEach((r, e) => devices.push({ id: nid(), category: r.category, model: r.model, quantity: 1, networks: [...own[e], centre ? wanIds[e] : wanIds[0]] }));
-    if (centre) devices.push({ id: nid(), category: centre.category, model: centre.model, quantity: 1, networks: [...wanIds] });
-    const heavy = own.findIndex((o) => o.length > 2);
-    if (heavy >= 0) notes.push('One router has more than two switches under it. Some router models have too few ports for that, so add more routers or use a model with more ports.');
+    // each kind is spread round-robin over the LANs, so every one gets the same mix (and totals stay even)
+    const ends = input.devices.filter((d) => !isGateway(d.category) && d.category !== 'switch');
+    let rr = 0;
+    for (const r of ends) {
+      const per = new Array<number>(lanCount).fill(0);
+      for (let k = 0; k < r.quantity; k += 1) per[(rr++) % lanCount] += 1;
+      per.forEach((n, i) => { if (n > 0) devices.push({ id: nid(), category: r.category, model: r.model, quantity: n, networks: [lans[i].id] }); });
+    }
+    return { nets, devices, heavy };
+  };
+  let used = switchCount;
+  let chosen = layout(used);
+  if (gwCount > 0) {
+    // A router has a fixed number of Ethernet ports. When the switches are more than it can head,
+    // neighbouring switches share one network instead of failing.
+    const fails = (c: { nets: NetworkInput[]; devices: DeviceInput[] }): boolean => {
+      try {
+        return buildDesign({ ...input, networks: c.nets, devices: c.devices }).messages.some((m) => m.level === 'error');
+      } catch {
+        return true;
+      }
+    };
+    while (used > 1 && fails(chosen)) {
+      used -= 1;
+      chosen = layout(used);
+    }
+    if (fails(chosen)) notes.push('The routers cannot be joined with the ports they have. Use up to 4 routers, or pick router models with more ports.');
   }
-  // end devices: share evenly, in blocks
-  const ends = input.devices.filter((d) => !isGateway(d.category) && d.category !== 'switch');
-  // each kind is spread round-robin over the switches, so every switch gets the same mix (and totals stay even)
-  let rr = 0;
-  for (const r of ends) {
-    const per = new Array<number>(switchCount).fill(0);
-    for (let k = 0; k < r.quantity; k += 1) per[(rr++) % switchCount] += 1;
-    per.forEach((n, i) => { if (n > 0) devices.push({ id: nid(), category: r.category, model: r.model, quantity: n, networks: [lans[i].id] }); });
+  const count = used + gwCount;
+  if (used < switchCount) {
+    notes.push(`The router${gwCount > 1 ? 's do' : ' does'} not have enough ports for ${switchCount} separate networks, so some neighbouring switches share a network. That makes ${count} networks. Pick a router model with more ports, or add routers, to get ${switchCount + gwCount}.`);
+  } else if (gwCount > 1) {
+    notes.push(`${switchCount} switches + ${gwCount} routers = ${count} networks. The routers are joined by link networks, so the IP plan also lists those links.`);
+  } else {
+    notes.push(`${switchCount} switch${switchCount === 1 ? '' : 'es'} means ${switchCount} network${switchCount === 1 ? '' : 's'}${gwCount > 0 ? ', plus the router network, so ' + count + ' in all' : ''}.`);
   }
-  const count = switchCount + gwCount;
-  notes.push(gwCount > 1
-    ? `${switchCount} switches + ${gwCount} routers = ${count} networks. The routers are joined by link networks, so the IP plan also lists those links.`
-    : `${switchCount} switch${switchCount === 1 ? '' : 'es'} means ${switchCount} network${switchCount === 1 ? '' : 's'}${gwCount > 0 ? ', plus the router network, so ' + count + ' in all' : ''}.`);
-  return finish({ ...input, networks: nets, devices }, count);
+  return finish({ ...input, networks: chosen.nets, devices: chosen.devices }, count);
 }
