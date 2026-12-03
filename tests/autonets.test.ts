@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildDesign } from '../src/engine/build';
 import { buildAll } from '../src/hooks/useDesign';
 import { autoNetworks } from '../src/utils/autonets';
 import { generateConfigs } from '../src/generators/configs';
@@ -107,5 +108,28 @@ describe('router ports', () => {
       if (r.errors.length) bad.push(`${rt}r ${sw}s`);
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe('router tree', () => {
+  it('builds 7 routers, 8 switches and 32 PCs (sketch) without errors', () => {
+    const a = autoNetworks(proj([['router', '2911', 7], ['switch', '2960-24TT', 8], ['pc', 'PC-PT', 32]], 15));
+    const d = buildDesign(a.project);
+    expect(d.messages.filter((m) => m.level === 'error')).toEqual([]);
+    expect(a.networkCount).toBe(15);
+    expect(d.devices.length).toBe(47);
+    expect(d.links.filter((l) => l.kind === 'wan').length).toBe(6);
+  });
+});
+
+describe('router tree sweep', () => {
+  it('5 to 8 routers with 1 to 10 switches always builds', () => {
+    for (let r = 5; r <= 8; r += 1) {
+      for (let sw = 1; sw <= 10; sw += 1) {
+        const a = autoNetworks(proj([['router', '2911', r], ['switch', '2960-24TT', sw], ['pc', 'PC-PT', sw * 3]]));
+        const errs = buildDesign(a.project).messages.filter((m) => m.level === 'error');
+        expect({ r, sw, errs }).toEqual({ r, sw, errs: [] });
+      }
+    }
   });
 });
