@@ -188,7 +188,7 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .tpl-counts .field input { width: 100%; box-sizing: border-box; }
 .tpl-area .x { position: absolute; top: 8px; right: 8px; }
 
-.react-flow__handle.plug { opacity: 1; width: 14px; height: 14px; border-radius: 50%; background: #2fa8bc; border: 2px solid #0b1220; cursor: crosshair; }
+.react-flow__handle.plug { opacity: 1; z-index: 6; width: 16px; height: 16px; border-radius: 50%; background: #2fa8bc; border: 2px solid #0b1220; cursor: crosshair; }
 .link-note { margin: 8px 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
 .link-note.warn { background: rgba(244, 63, 94, 0.14); border: 1px solid #f43f5e; color: #ffd5dc; }
 .link-note.ok { background: rgba(61, 220, 116, 0.12); border: 1px solid #3ddc74; color: #d6ffe4; }
