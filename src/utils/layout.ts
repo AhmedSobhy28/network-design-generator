@@ -24,8 +24,8 @@ export interface GraphEdge {
   kind: 'access' | 'uplink' | 'wan';
 }
 
-const X_GAP = 230;
-const Y_GAP = 190;
+const X_GAP = 280;
+const Y_GAP = 235;
 
 function short(port: string): string {
   return port.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').replace('Serial', 'Se');
