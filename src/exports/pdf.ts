@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { ExportBundle } from './types';
-import type { DeviceConfig, NetworkDesign } from '../types/network';
+import type { Design, DeviceConfig } from '../types/project';
 
 const PAGE_WIDTH = 210;
 const MARGIN = 14;
@@ -44,81 +44,72 @@ export function exportPdf(bundle: ExportBundle): Blob {
 }
 
 /** Build every section table for the report. */
-function buildTables(design: NetworkDesign, cabling: ExportBundle['cabling'], matrix: ExportBundle['matrix']): TableSpec[] {
-  const req = design.requirements;
-  const users = req.departments.reduce((sum, d) => sum + d.pcs, 0);
-  const printers = req.departments.reduce((sum, d) => sum + d.printers, 0);
+function buildTables(design: Design, cabling: ExportBundle['cabling'], matrix: ExportBundle['matrix']): TableSpec[] {
+  const netName = (id: string): string => design.networks.find((n) => n.id === id)?.name ?? '';
   return [
     {
       title: 'Summary',
-      head: ['Section', 'Detail'],
+      head: ['Item', 'Detail'],
       body: [
-        ['Purpose', req.purpose],
-        ['Mode', design.mode],
-        ['Base block', req.baseBlock],
-        ['Departments', req.departments.map((d) => `${d.name} (${d.pcs} PCs)`).join(', ')],
-        ['Servers', String(req.servers)],
-        ['Guest WiFi', req.guestWifi ? 'Yes' : 'No'],
-        ['Redundancy', req.redundancy ? 'Yes' : 'No'],
-        ['PCs / Printers', `${users} / ${printers}`],
+        ['Project', design.project.name],
+        ['Base block', design.project.baseBlock],
+        ['Networks', design.networks.map((n) => `${n.name} (${n.type})`).join(', ')],
         ['Devices', String(design.devices.length)],
-        ['VLANs', String(design.vlans.length)],
+        ['Cables', String(design.links.length)],
       ],
       fontSize: 8,
     },
     {
       title: 'IP Plan',
-      head: ['Name', 'Network', 'Mask', 'Gateway', 'First Host', 'Usable'],
+      head: ['Network', 'Type', 'Subnet', 'Mask', 'Gateway', 'Usable range'],
       body: design.subnets.map((s) => [
         s.name,
+        s.type,
         `${s.network}/${s.prefix}`,
         s.mask,
         s.gateway ?? '-',
-        s.firstHost,
-        String(s.usableHosts),
+        `${s.firstHost} - ${s.lastHost}`,
       ]),
     },
     {
-      title: 'VLANs',
-      head: ['ID', 'Name', 'Devices', 'Required Hosts', 'Subnet'],
-      body: design.vlans.map((v) => {
-        const subnet = design.subnets.find((s) => s.vlanId === v.id);
-        return [String(v.id), v.name, String(v.devices), String(v.requiredHosts), subnet !== undefined ? `${subnet.network}/${subnet.prefix}` : '-'];
-      }),
+      title: 'Addresses',
+      head: ['Device', 'Network', 'IP', 'Mask', 'How'],
+      body: design.addresses.map((a) => [a.device, netName(a.networkId), a.ip || 'DHCP', a.mask, a.mode]),
     },
     {
       title: 'Devices',
-      head: ['Name', 'Kind', 'Model', 'IP', 'Count', 'VLANs'],
-      body: design.devices.map((d) => [
-        d.name,
-        d.kind,
-        d.model,
-        d.ip ?? '-',
-        d.count !== undefined ? String(d.count) : '-',
-        d.vlans !== undefined && d.vlans.length > 0 ? d.vlans.join(', ') : d.vlanId !== undefined ? String(d.vlanId) : '-',
-      ]),
+      head: ['Name', 'Category', 'Packet Tracer model', 'Added by tool'],
+      body: design.devices.map((d) => [d.name, d.category, d.ptName, d.auto ? 'yes' : '']),
     },
     {
       title: 'Cabling',
-      head: ['From', 'Port', 'To', 'Port', 'Cable', 'Qty', 'VLANs'],
-      body: cabling.map((c) => [c.from, c.fromPort, c.to, c.toPort, c.cable, String(c.cables), c.vlans]),
-    },
-    {
-      title: 'Connectivity Matrix',
-      head: ['From', 'To', 'Status', 'Reason', 'Ping Command'],
-      body: matrix.map((m) => [m.from, m.to, m.allowed ? 'Allowed' : 'Denied', m.reason, m.pingCommand]),
+      head: ['#', 'From', 'Port', 'To', 'Port', 'Cable', 'Network', 'Note'],
+      body: cabling.map((c) => [String(c.n), c.from, c.fromPort, c.to, c.toPort, c.cable, c.network, c.note]),
       fontSize: 7,
     },
     {
-      title: 'Hardware Recommendations',
-      head: ['Role', 'Model', 'Qty', 'Why'],
-      body: design.hardware.map((h) => [h.role, h.model, String(h.quantity), h.why]),
+      title: 'Routes',
+      head: ['Device', 'Destination', 'Mask', 'Next hop', 'Why'],
+      body: design.routes.map((r) => [r.device, r.destination, r.mask, r.nextHop, r.why]),
+      fontSize: 7,
+    },
+    {
+      title: 'Ping Matrix',
+      head: ['From', 'To', 'Target', 'Result', 'Reason'],
+      body: matrix.map((m) => [`${m.from} (${m.fromNetwork})`, `${m.to} (${m.toNetwork})`, m.target, m.allowed ? 'Allowed' : 'Denied', m.reason]),
+      fontSize: 7,
+    },
+    {
+      title: 'Recommended Packet Tracer devices',
+      head: ['Role', 'Devices', 'Your model', 'Suggested', 'Why'],
+      body: design.hardware.map((h) => [h.role, h.devices.join(', '), h.yourModel, h.recommended, h.why]),
+      fontSize: 7,
     },
   ];
 }
 
 /** Dark header band with the design title on the first page. */
-function drawTitle(doc: jsPDF, design: NetworkDesign): void {
+function drawTitle(doc: jsPDF, design: Design): void {
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, PAGE_WIDTH, HEADER_HEIGHT, 'F');
   doc.setTextColor(255, 255, 255);
@@ -127,7 +118,7 @@ function drawTitle(doc: jsPDF, design: NetworkDesign): void {
   doc.text('Network Design', MARGIN, 10);
   doc.setFont(BODY_FONT, 'normal');
   doc.setFontSize(9);
-  doc.text(`${design.requirements.purpose}  -  ${design.mode}`, MARGIN, 16);
+  doc.text(design.project.name, MARGIN, 16);
   doc.setTextColor(0, 0, 0);
   cursorY = HEADER_HEIGHT + 4;
 }
