@@ -4,6 +4,8 @@ import type { ReactElement } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, isGateway, modelsFor } from '../engine/catalog';
 import type { Category, DeviceInput, NetworkInput, Project } from '../types/project';
 import { EXAMPLES } from '../utils/examples';
+import { DEFAULT_OFFICES, MAX_OFFICES, officesProject } from '../utils/offices';
+import type { OfficesInput } from '../utils/offices';
 
 interface BuilderProps {
   value: Project;
@@ -30,6 +32,8 @@ function toQty(raw: string): number {
  */
 export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElement {
   const [advanced, setAdvanced] = useState(false);
+  const [off, setOff] = useState<OfficesInput>(DEFAULT_OFFICES);
+  const setOffN = (k: keyof OfficesInput, raw: string): void => setOff({ ...off, [k]: toQty(raw) });
   const lans = value.networks.filter((n) => n.type === 'LAN');
   const manyNets = value.networks.length > 1;
 
@@ -72,6 +76,18 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
       <section className="step" aria-label="Step 1: name">
         <h3><span className="step-num">1</span> Name your project</h3>
         <input className="name-input" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
+      </section>
+
+      <section className="step offices" aria-label="Quick start: offices">
+        <h3><span className="step-num">+</span> Quick start: offices</h3>
+        <p className="hint">A company with several offices? Every office gets its own switch and network, every two offices share a router, and a central router joins them. Pick the numbers and press Fill in.</p>
+        <div className="offices-grid">
+          <label className="field"><span className="label">Offices (1-{MAX_OFFICES})</span><input aria-label="Offices" type="number" min={1} max={MAX_OFFICES} value={off.offices} onChange={(e) => setOffN('offices', e.target.value)} /></label>
+          <label className="field"><span className="label">PCs each</span><input aria-label="PCs per office" type="number" min={0} max={40} value={off.pcs} onChange={(e) => setOffN('pcs', e.target.value)} /></label>
+          <label className="field"><span className="label">Phones each</span><input aria-label="IP phones per office" type="number" min={0} max={40} value={off.phones} onChange={(e) => setOffN('phones', e.target.value)} /></label>
+          <label className="field"><span className="label">Printers each</span><input aria-label="Printers per office" type="number" min={0} max={40} value={off.printers} onChange={(e) => setOffN('printers', e.target.value)} /></label>
+        </div>
+        <button type="button" className="chip add" onClick={() => onChange(officesProject(value.name, value.baseBlock, off))}>Fill in my offices</button>
       </section>
 
       <section className="step" aria-label="Step 2: devices">
