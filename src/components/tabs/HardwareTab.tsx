@@ -15,7 +15,9 @@ function kindOf(role: string): DeviceKind {
   if (r.includes('laptop')) return 'laptop';
   if (r.includes('server')) return 'server';
   if (r.includes('printer')) return 'printer';
+  if (r.includes('phone')) return 'ipphone';
   if (r.includes('access point')) return 'ap';
+  if (r.includes('end device')) return 'other';
   return 'pc';
 }
 
