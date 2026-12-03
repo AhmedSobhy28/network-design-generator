@@ -14,14 +14,14 @@ const errors = (p: Project): string[] => buildDesign(p).messages.filter((m) => m
 
 describe('cable rules', () => {
   it('uses straight-through for unlike devices and cross-over for like devices', () => {
-    expect(cableFor('pc', 'switch', false)).toBe('Copper straight-through');
-    expect(cableFor('router', 'switch', false)).toBe('Copper straight-through');
-    expect(cableFor('router', 'l3switch', false)).toBe('Copper straight-through');
-    expect(cableFor('switch', 'switch', false)).toBe('Copper cross-over');
-    expect(cableFor('router', 'router', false)).toBe('Copper cross-over');
-    expect(cableFor('l3switch', 'switch', false)).toBe('Copper cross-over');
-    expect(cableFor('firewall', 'router', false)).toBe('Copper cross-over');
-    expect(cableFor('ap', 'switch', false)).toBe('Copper straight-through');
+    expect(cableFor('pc', 'switch', false)).toBe('Copper Straight-Through');
+    expect(cableFor('router', 'switch', false)).toBe('Copper Straight-Through');
+    expect(cableFor('router', 'l3switch', false)).toBe('Copper Straight-Through');
+    expect(cableFor('switch', 'switch', false)).toBe('Copper Cross-Over');
+    expect(cableFor('router', 'router', false)).toBe('Copper Cross-Over');
+    expect(cableFor('l3switch', 'switch', false)).toBe('Copper Cross-Over');
+    expect(cableFor('firewall', 'router', false)).toBe('Copper Cross-Over');
+    expect(cableFor('ap', 'switch', false)).toBe('Copper Straight-Through');
     expect(cableFor('router', 'router', true)).toBe('Serial DCE');
   });
 });
@@ -61,9 +61,9 @@ describe('two sites example', () => {
   });
   it('cross-over between routers on ethernet, straight to switches', () => {
     const toSwitch = d.links.filter((l) => l.kind === 'uplink' && l.from.device.startsWith('R'));
-    expect(toSwitch.every((l) => l.cable === 'Copper straight-through')).toBe(true);
+    expect(toSwitch.every((l) => l.cable === 'Copper Straight-Through')).toBe(true);
     const hosts = d.links.filter((l) => l.kind === 'access');
-    expect(hosts.every((l) => l.cable === 'Copper straight-through')).toBe(true);
+    expect(hosts.every((l) => l.cable === 'Copper Straight-Through')).toBe(true);
   });
   it('carves non-overlapping subnets inside the base block', () => {
     const ranges = d.subnets.map((s) => {
@@ -153,7 +153,7 @@ describe('campus example (layer 3 switch)', () => {
   });
   it('layer 3 switch to router link is straight-through', () => {
     const wan = d.links.find((l) => l.networkId === 'n4')!;
-    expect(wan.cable).toBe('Copper straight-through');
+    expect(wan.cable).toBe('Copper Straight-Through');
   });
   it('server addresses are static and PCs use DHCP in Staff', () => {
     const srv = d.addresses.filter((a) => a.device.startsWith('SRV'));
@@ -258,16 +258,31 @@ describe('single LAN and firewall', () => {
   });
 });
 
-describe('router catalog vs the user\'s own Packet Tracer (screenshots, Dec 3 2026)', () => {
-  // Exactly the models visible in his Routers category.
+describe('catalog vs the user\'s own Packet Tracer (screenshots, Dec 3 2026)', () => {
+  // Exactly the models visible in his palette, per category.
   const hisRouters = ['PT8200', '4331', '4321', 'IR8340', '1941', '2901', '2911', '819IOX', '819HGW', '829', '1240', 'IR1101', 'PT-Router', 'PT-Empty', '1841', '2620XM', '2621XM', '2811'];
-  it('offers only routers that exist in his Packet Tracer', () => {
-    const ours = CATALOG.filter((m) => m.category === 'router').map((m) => m.ptName);
-    for (const name of ours) expect(hisRouters).toContain(name);
+  const hisSwitches = ['2960', 'PT-Switch', 'PT-Empty', '3560-24PS', '3650-24PS', 'IE 2000', 'IE-3400', 'IE-9320', 'PT-Bridge', '2950-24', '2950T'];
+  const hisSecurity = ['ISA3000', '5506', '5505', 'Cyber Observer'];
+  const hisWireless = ['Meraki', 'LAP-PT', '3702i', 'WLC', '3504', '2504', 'Home Router', 'AP-PT', 'AP-PT-A', 'AP-PT-AC', 'AP-PT-N', 'WRT300N', 'Home Gateway', 'Cell Tower', 'CO Server'];
+  const names = (cats: string[]): string[] => CATALOG.filter((m) => cats.includes(m.category)).map((m) => m.ptName);
+  it('offers exactly the routers in his Packet Tracer, no more, no less', () => {
+    expect(names(['router']).sort()).toEqual([...hisRouters].sort());
   });
-  it('has an entry for every router in his Packet Tracer', () => {
-    const ours = CATALOG.filter((m) => m.category === 'router').map((m) => m.ptName);
-    for (const name of hisRouters) expect(ours).toContain(name);
+  it('offers exactly the switches in his Packet Tracer (L2 and L3), no more, no less', () => {
+    expect(names(['switch', 'l3switch']).sort()).toEqual([...hisSwitches].sort());
+  });
+  it('offers only security devices from his Packet Tracer', () => {
+    // Cyber Observer is a monitoring device that passes no traffic; the engine does not model it.
+    const ours = names(['firewall']);
+    for (const name of ours) expect(hisSecurity).toContain(name);
+    expect(ours).toContain('5506');
+  });
+  it('offers only access points from his Packet Tracer', () => {
+    // Controllers (WLC/3504/2504), consumer gateways, Cell Tower, CO Server, Meraki and LAP-PT
+    // are not modeled: the engine only wires standalone AP uplinks.
+    const ours = names(['ap']);
+    for (const name of ours) expect(hisWireless).toContain(name);
+    expect(ours).toContain('AP-PT');
   });
 });
 
