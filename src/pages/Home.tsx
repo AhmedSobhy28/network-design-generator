@@ -11,24 +11,50 @@ import { TopologyCanvas } from '../components/TopologyCanvas';
 import { Builder } from '../components/Builder';
 import { useDesign } from '../hooks/useDesign';
 import type { Project } from '../types/project';
-import { EXAMPLES } from '../utils/examples';
 
 const TABS = [
-  { id: 'topology', label: 'Topology' },
-  { id: 'ip', label: 'IP plan' },
-  { id: 'configs', label: 'Configs' },
-  { id: 'matrix', label: 'Ping matrix' },
-  { id: 'cabling', label: 'Cabling' },
-  { id: 'hardware', label: 'Recommended devices' },
+  { id: 'topology', label: 'Drawing' },
+  { id: 'cabling', label: 'Cables' },
+  { id: 'ip', label: 'IP addresses' },
 ] as const;
 
-type TabId = (typeof TABS)[number]['id'];
+const MORE_TABS = [
+  { id: 'configs', label: 'Configs' },
+  { id: 'matrix', label: 'Ping tests' },
+  { id: 'hardware', label: 'Devices to buy' },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'] | (typeof MORE_TABS)[number]['id'];
+
+/** Beginner start: one LAN ready, so the first "+ Add device" just works. */
+const START: Project = {
+  name: '',
+  baseBlock: '10.0.0.0/16',
+  growthPercent: 25,
+  networks: [{ id: 'n1', name: 'My LAN', type: 'LAN', dhcp: true }],
+  devices: [],
+};
+
+const NOTHING: Project = { name: '', baseBlock: '10.0.0.0/16', networks: [], devices: [] };
 
 export default function Home(): ReactElement {
-  const [project, setProject] = useState<Project>(EXAMPLES[0].project);
+  const [project, setProject] = useState<Project>(START);
+  const [drawn, setDrawn] = useState<Project | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [revealKey, setRevealKey] = useState(0);
   const [tab, setTab] = useState<TabId>('topology');
-  const result = useDesign(project);
-  const { design } = result;
+  const result = useDesign(drawn ?? NOTHING);
+
+  const edit = (next: Project): void => {
+    setProject(next);
+    if (drawn) setDirty(true);
+  };
+  const draw = (): void => {
+    setDrawn(project);
+    setDirty(false);
+    setRevealKey((k) => k + 1);
+    setTab('topology');
+  };
 
   return (
     <div className="shell">
@@ -37,29 +63,44 @@ export default function Home(): ReactElement {
           <span className="dot" />
           <h1>Network Design Generator</h1>
         </div>
-        <p className="tagline">You choose the devices and networks. It draws the topology and gives the IP plan, configs, cables, ports and ping tests.</p>
+        <p className="tagline">Name it, add your devices, press Draw. Cables, IPs and settings come with it.</p>
       </header>
 
       <div className="layout">
         <aside>
-          <Builder value={project} onChange={setProject} />
+          <Builder value={project} onChange={edit} />
+          <button type="button" className="draw-btn" onClick={draw} disabled={project.devices.length === 0}>
+            Draw my network
+          </button>
         </aside>
 
         <main className="panel result">
-          {result.errors.length > 0 ? (
+          {drawn === null ? (
+            <div className="empty-state">
+              <h2>Nothing drawn yet</h2>
+              <ol>
+                <li>Give the project a name.</li>
+                <li>You start with one LAN - add more if you need them.</li>
+                <li>Add your devices, then press <b>Draw my network</b> and watch it build itself.</li>
+              </ol>
+            </div>
+          ) : result.errors.length > 0 ? (
             <div className="error" role="alert">
               <strong>Cannot build this design yet.</strong>
               <ul>{result.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
             </div>
           ) : (
             <>
+              {dirty ? (
+                <div className="dirty" role="status">
+                  You changed something. <button type="button" className="chip" onClick={draw}>Draw again</button> to update the design.
+                </div>
+              ) : null}
               <ul className="stats">
-                <li><b>{design.project.name.trim() || 'Untitled'}</b><span>project</span></li>
-                <li><b>{design.networks.length}</b><span>networks</span></li>
-                <li><b>{design.devices.length}</b><span>devices</span></li>
-                <li><b>{design.links.length}</b><span>cables</span></li>
+                <li><b>{result.design.project.name.trim() || 'Untitled'}</b><span>project</span></li>
+                <li><b>{result.design.devices.length}</b><span>devices</span></li>
+                <li><b>{result.design.links.length}</b><span>cables</span></li>
               </ul>
-              <ExportBar result={result} showTopology={() => setTab('topology')} />
               <div className="tabs" role="tablist">
                 {TABS.map((t) => (
                   <button
@@ -72,17 +113,28 @@ export default function Home(): ReactElement {
                     {t.label}
                   </button>
                 ))}
+                <select
+                  aria-label="More tabs"
+                  className={MORE_TABS.some((t) => t.id === tab) ? 'tab more active' : 'tab more'}
+                  value={MORE_TABS.some((t) => t.id === tab) ? tab : ''}
+                  onChange={(e) => { if (e.target.value) setTab(e.target.value as TabId); }}
+                >
+                  <option value="">More…</option>
+                  {MORE_TABS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+                <span className="tab-spacer" />
+                <ExportBar result={result} showTopology={() => setTab('topology')} />
               </div>
               <section className="tabpanel" key={tab}>
-                {tab === 'topology' && <TopologyCanvas design={design} />}
-                {tab === 'ip' && <IpPlanTab design={design} />}
+                {tab === 'topology' && <TopologyCanvas design={result.design} revealKey={revealKey} />}
+                {tab === 'ip' && <IpPlanTab design={result.design} />}
                 {tab === 'configs' && <ConfigsTab configs={result.configs} />}
                 {tab === 'matrix' && <MatrixTab rows={result.matrix} />}
                 {tab === 'cabling' && <CablingTab rows={result.cabling} />}
-                {tab === 'hardware' && <HardwareTab design={design} />}
+                {tab === 'hardware' && <HardwareTab design={result.design} />}
               </section>
               <ul className="messages">
-                {design.messages.map((m, i) => (
+                {result.design.messages.map((m, i) => (
                   <li key={i} className={m.level}>{m.text}</li>
                 ))}
               </ul>
