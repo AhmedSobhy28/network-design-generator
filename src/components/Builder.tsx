@@ -8,6 +8,8 @@ import { EXAMPLES } from '../utils/examples';
 interface BuilderProps {
   value: Project;
   onChange: (next: Project) => void;
+  /** First error per device row, shown next to that row. */
+  rowErrors?: Record<string, string>;
 }
 
 function nextId(prefix: string, used: string[]): string {
@@ -22,11 +24,11 @@ function toQty(raw: string): number {
 }
 
 /**
- * Beginner-first guided builder: 1 name, 2 networks, 3 devices. Everything beyond the
- * essentials (address block, growth, DHCP, isolation, serial links) sits behind the
- * Advanced toggle with sensible defaults.
+ * Beginner-first guided builder: 1 name, 2 devices, Draw. Networks are inferred - everything
+ * lands in one LAN automatically. Manual LAN/WAN editing lives behind the Advanced toggle
+ * with plain explanations, next to the address block, growth and examples.
  */
-export function Builder({ value, onChange }: BuilderProps): ReactElement {
+export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElement {
   const [advanced, setAdvanced] = useState(false);
   const lans = value.networks.filter((n) => n.type === 'LAN');
   const manyNets = value.networks.length > 1;
@@ -72,46 +74,8 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
         <input className="name-input" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
       </section>
 
-      <section className="step" aria-label="Step 2: networks">
-        <h3><span className="step-num">2</span> Add your networks</h3>
-        <p className="hint">A LAN is the devices in one place. A WAN links two places. One LAN is enough to start.</p>
-        {value.networks.map((n) => (
-          <div className="item" key={n.id}>
-            <div className="item-line">
-              <input aria-label="Network name" value={n.name} onChange={(e) => setNet(n.id, { name: e.target.value })} />
-              <select aria-label="Network type" value={n.type} onChange={() => setNet(n.id, n.type === 'LAN' ? { type: 'WAN', medium: 'ethernet' } : { type: 'LAN', dhcp: true })}>
-                <option value="LAN">LAN</option>
-                <option value="WAN">WAN</option>
-              </select>
-              <button type="button" className="x" aria-label={`Remove ${n.name}`} onClick={() => removeNet(n.id)}>x</button>
-            </div>
-            {advanced && n.type === 'LAN' ? (
-              <div className="item-opts">
-                <label className="toggle small"><input type="checkbox" checked={n.dhcp !== false} onChange={(e) => setNet(n.id, { dhcp: e.target.checked })} /><span>DHCP for PCs</span></label>
-                <label className="toggle small"><input type="checkbox" checked={n.isolated === true} onChange={(e) => setNet(n.id, { isolated: e.target.checked })} /><span>Isolated (internet only)</span></label>
-              </div>
-            ) : null}
-            {advanced && n.type === 'WAN' ? (
-              <div className="item-opts">
-                <label className="inline">Cable
-                  <select value={n.medium ?? 'ethernet'} onChange={(e) => setNet(n.id, { medium: e.target.value as 'ethernet' | 'serial' })}>
-                    <option value="ethernet">Ethernet</option>
-                    <option value="serial">Serial</option>
-                  </select>
-                </label>
-                <span className="hint">One device on a WAN = link to the internet.</span>
-              </div>
-            ) : null}
-          </div>
-        ))}
-        <div className="chips">
-          <button type="button" className="chip" onClick={() => addNet('LAN')}>+ LAN</button>
-          <button type="button" className="chip" onClick={() => addNet('WAN')}>+ WAN</button>
-        </div>
-      </section>
-
-      <section className="step" aria-label="Step 3: devices">
-        <h3><span className="step-num">3</span> Add devices</h3>
+      <section className="step" aria-label="Step 2: devices">
+        <h3><span className="step-num">2</span> Add devices</h3>
         <p className="hint">Pick what it is, the Packet Tracer model and how many. Then press Draw my network.</p>
         {value.devices.map((d) => (
           <div className="item" key={d.id}>
@@ -125,7 +89,7 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
               <input aria-label="Quantity" className="qty" type="number" min={1} max={500} value={d.quantity} onChange={(e) => setDev(d.id, { quantity: toQty(e.target.value) })} />
               <button type="button" className="x" aria-label="Remove device" onClick={() => removeDev(d.id)}>x</button>
             </div>
-            {isGateway(d.category) && manyNets ? (
+            {advanced && isGateway(d.category) && manyNets ? (
               <div className="item-opts">
                 <span className="hint">Plugs into:</span>
                 {value.networks.map((n) => (
@@ -136,7 +100,7 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
                 ))}
               </div>
             ) : null}
-            {!isGateway(d.category) && lans.length > 1 ? (
+            {advanced && !isGateway(d.category) && lans.length > 1 ? (
               <div className="item-opts">
                 <label className="inline">In network
                   <select aria-label="LAN" value={d.networks[0] ?? ''} onChange={(e) => setDev(d.id, { networks: [e.target.value] })}>
@@ -146,6 +110,7 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
                 </label>
               </div>
             ) : null}
+            {rowErrors?.[d.id] ? <p className="row-error" role="alert">{rowErrors[d.id]}</p> : null}
           </div>
         ))}
         <button type="button" className="chip add" onClick={addDev}>+ Add device</button>
@@ -157,6 +122,42 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
       </label>
       {advanced ? (
         <section className="step advanced" aria-label="Advanced options">
+          <div className="field">
+            <span className="label">Networks (optional)</span>
+            <p className="hint">Leave this alone and everything goes in one LAN. A LAN is the devices in one place (one building, one room). A WAN is a link between two places. A WAN with one router is your internet link.</p>
+            {value.networks.map((n) => (
+              <div className="item" key={n.id}>
+                <div className="item-line">
+                  <input aria-label="Network name" value={n.name} onChange={(e) => setNet(n.id, { name: e.target.value })} />
+                  <select aria-label="Network type" value={n.type} onChange={() => setNet(n.id, n.type === 'LAN' ? { type: 'WAN', medium: 'ethernet' } : { type: 'LAN', dhcp: true })}>
+                    <option value="LAN">LAN</option>
+                    <option value="WAN">WAN</option>
+                  </select>
+                  <button type="button" className="x" aria-label={`Remove ${n.name}`} onClick={() => removeNet(n.id)}>x</button>
+                </div>
+                {n.type === 'LAN' ? (
+                  <div className="item-opts">
+                    <label className="toggle small"><input type="checkbox" checked={n.dhcp !== false} onChange={(e) => setNet(n.id, { dhcp: e.target.checked })} /><span>DHCP for PCs</span></label>
+                    <label className="toggle small"><input type="checkbox" checked={n.isolated === true} onChange={(e) => setNet(n.id, { isolated: e.target.checked })} /><span>Isolated (internet only)</span></label>
+                  </div>
+                ) : (
+                  <div className="item-opts">
+                    <label className="inline">Cable
+                      <select value={n.medium ?? 'ethernet'} onChange={(e) => setNet(n.id, { medium: e.target.value as 'ethernet' | 'serial' })}>
+                        <option value="ethernet">Ethernet</option>
+                        <option value="serial">Serial</option>
+                      </select>
+                    </label>
+                    <span className="hint">One device on a WAN = link to the internet.</span>
+                  </div>
+                )}
+              </div>
+            ))}
+            <div className="chips">
+              <button type="button" className="chip" onClick={() => addNet('LAN')}>+ LAN</button>
+              <button type="button" className="chip" onClick={() => addNet('WAN')}>+ WAN</button>
+            </div>
+          </div>
           <div className="row2">
             <label className="field">
               <span className="label">Address block</span>
@@ -186,4 +187,4 @@ export function Builder({ value, onChange }: BuilderProps): ReactElement {
       ) : null}
     </form>
   );
-}
+          }
