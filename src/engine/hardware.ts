@@ -1,219 +1,109 @@
-/*
- * Hardware recommendation engine.
- *
- * Datasheet grounding. These pages came back in a web search. I read the
- * excerpts the search returned and did not open the full pages myself.
- * - Catalyst 1000 (L2 only, 24 GE, 4 SFP uplinks; C1000-24T-4G-L has no PoE,
- *   C1000-24P-4G-L is PoE+ with a 195 W budget):
- *   https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1000-series-switches/nb-06-cat1k-ser-switch-ds-cte-en.html
- *   https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst1000/hardware/installation/24_48_port_hig/b_c1000_24_48_hig/product_overview.html
- * - Catalyst 9200 / 9200L (L3: OSPF, EIGRP, RIP, routed access; 24/48 ports;
- *   -E = Network Essentials, -A = Network Advantage):
- *   https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html
- * - ISR 1100 (C1111-8P: 8 GE LAN, 2 GE WAN, about 1.67 Gbps IPv4 IMIX
- *   forwarding, 100K NAT sessions). Only seen in a mirror of the Cisco 1000
- *   Series ISR data sheet: https://vnsup.com/wp-content/uploads/2024/08/Cisco-1000-Series-Integrated-Services-Routers-Data-Sheet.pdf
- *
- * Unverified (no official page was read for these):
- * - ISR 4321 / ISR 4331 throughput and onboard port counts. The tiers below
- *   use them as "typical branch router" classes only.
- * - Cisco Secure Firewall 1010 / 1120 throughput and port counts.
- * - Packet Tracer model availability varies by PT version. The ISR 4331, 2960-24TT,
- *   3650-24PS and ASA 5506-X names are the models used in the generated design.
- * - Exact C9200L PoE variants and orderable SKUs. Check Cisco's current
- *   ordering guide before buying.
+import type { Design, HardwareRecommendation } from '../types/project';
+import { CATEGORY_LABELS, getModel } from './catalog';
+import type { Inst } from './build';
+
+const ROUTER_ORDER = ['1941', '2901', '2911', 'ISR4321', 'ISR4331'];
+
+function bestRouter(eth: number, serial: number): string | null {
+  for (const id of ROUTER_ORDER) {
+    const m = getModel(id);
+    if (!m) continue;
+    if (m.ports.length >= eth && (serial === 0 || (m.serial?.ports.length ?? 0) >= serial)) return id;
+  }
+  return null;
+}
+
+function label(id: string): string {
+  return getModel(id)?.label ?? id;
+}
+
+/**
+ * Suggests the Packet Tracer device for every role in the design. The advice comes from
+ * the ports the design really uses, not from a fixed list.
  */
-import type {
-  Device,
-  HardwareRecommendation,
-  Requirements,
-  TopologyMode,
-} from '../types/network';
+export function recommendHardware(_design: Design, insts: Inst[]): HardwareRecommendation[] {
+  const out: HardwareRecommendation[] = [];
 
-// Matches the topology contract: 22 host ports per 24-port access switch
-// (Fa0/1-22), one uplink, one spare port.
-const ACCESS_PORTS = 24;
-const ACCESS_UPLINKS = 2;
-const SPARE_FACTOR = 1.2;
-
-function countOf(device: Device): number {
-  return device.count ?? 1;
-}
-
-function sumCount(devices: Device[], kind: Device['kind']): number {
-  return devices
-    .filter((d) => d.kind === kind)
-    .reduce((acc, d) => acc + countOf(d), 0);
-}
-
-function needsPoe(req: Requirements): boolean {
-  return req.purpose === 'clinic' || req.purpose === 'cafe' || req.guestWifi;
-}
-
-function routerRecommendation(
-  req: Requirements,
-  devices: Device[],
-  mode: TopologyMode,
-  endpoints: number,
-): HardwareRecommendation {
-  const fromTopology = devices.filter((d) => d.kind === 'router').length;
-  const quantity = Math.max(1, fromTopology);
-  let model: string;
-  let tier: string;
-  const ptModel = 'Cisco ISR 4331 (the model drawn in this design)';
-  if (endpoints <= 100) {
-    model = 'Cisco ISR 1100 (C1111-8P)';
-    tier = 'a small-branch ISR 1100, which does routing, NAT and ACLs with ample headroom (about 1.67 Gbps IMIX per the datasheet)';
-  } else if (endpoints <= 300) {
-    model = 'Cisco ISR 4321';
-    tier = 'a mid-size ISR 4321 class router with more throughput headroom (unverified figure)';
-  } else {
-    model = 'Cisco ISR 4331';
-    tier = 'a larger ISR 4331 class router for heavier traffic (unverified figure)';
+  for (const i of insts) {
+    const cat = i.dev.category;
+    if (cat !== 'router' && cat !== 'l3switch' && cat !== 'firewall') continue;
+    const eth = i.used.size;
+    const ser = i.serialUsed;
+    const auto = i.dev.auto ? ' This device was added by the tool.' : '';
+    if (cat === 'router') {
+      const best = bestRouter(eth, ser);
+      const mod = i.model.serial && ser > 0 ? ` Install ${Math.ceil(ser / 2)} x ${i.model.serial.module} (slots ${i.model.serial.slots.slice(0, Math.ceil(ser / 2)).join(', ')}) before use.` : '';
+      const fits = `${i.dev.name} uses ${eth} of ${i.model.ports.length} Ethernet ports${ser > 0 ? ` and ${ser} serial port${ser > 1 ? 's' : ''}` : ''}.`;
+      const recId = best ?? i.model.id;
+      const recModel = getModel(recId) ?? i.model;
+      const same = i.dev.auto === true || recModel.ports.length >= i.model.ports.length || recId === i.model.id;
+      out.push({
+        role: i.dev.auto ? 'Internet stand-in (ISP)' : 'Router',
+        devices: [i.dev.name],
+        yourModel: i.model.label,
+        recommended: label(i.dev.auto ? i.model.id : recId),
+        status: same ? 'ok' : 'change',
+        quantity: 1,
+        why: `${fits}${mod}${auto} ${same ? '' : `A ${label(recId)} has enough ports for this role, so a smaller model is enough.`} ${i.model.note}`.replace(/\s+/g, ' ').trim(),
+      });
+    } else if (cat === 'l3switch') {
+      const rec = '3560-24PS';
+      out.push({
+        role: 'Layer 3 switch',
+        devices: [i.dev.name],
+        yourModel: i.model.label,
+        recommended: label(rec),
+        status: i.model.id === rec ? 'ok' : 'change',
+        quantity: 1,
+        why: `${i.dev.name} uses ${eth} of ${i.model.ports.length} ports. The generated config uses classic IOS commands (ip routing, no switchport), which the ${label(rec)} accepts. ${i.model.id === rec ? '' : `Your ${i.model.label} should work too, but its commands differ more and this tool has not checked them.`} ${i.model.note}`.replace(/\s+/g, ' ').trim(),
+      });
+    } else {
+      out.push({
+        role: 'Firewall',
+        devices: [i.dev.name],
+        yourModel: i.model.label,
+        recommended: label('5506-X'),
+        status: 'ok',
+        quantity: 1,
+        why: `${i.dev.name} uses ${eth} of ${i.model.ports.length} interfaces. The ASA 5506-X is the firewall this tool generates config for. ${i.model.note}`,
+      });
+    }
   }
-  const lan =
-    mode === 'roas'
-      ? 'one trunk with a sub-interface per VLAN (router-on-a-stick)'
-      : 'one routed /30 link to the L3 core switch';
-  const redundancy = req.redundancy
-    ? ' Redundancy was requested, which forces a layer 3 core. The generated design still has ONE edge router (R1); a second router for failover is not generated.'
-    : '';
-  return {
-    role: 'router',
-    model,
-    quantity,
-    why:
-      `${endpoints} end devices need ${tier}. Its LAN side uses ${lan}, ` +
-      `and it does NAT toward the internet.${redundancy} ` +
-      `Packet Tracer equivalent: ${ptModel}.`,
-  };
-}
 
-function firewallRecommendation(
-  req: Requirements,
-  devices: Device[],
-  endpoints: number,
-): HardwareRecommendation | null {
-  if (req.purpose !== 'clinic' && req.purpose !== 'school') {
-    return null;
+  const switches = insts.filter((i) => i.dev.category === 'switch');
+  const byModel = new Map<string, Inst[]>();
+  for (const s of switches) byModel.set(s.model.id, [...(byModel.get(s.model.id) ?? []), s]);
+  for (const [id, list] of byModel) {
+    const used = list.map((s) => s.used.size);
+    const maxUsed = Math.max(...used);
+    const m = list[0].model;
+    const noGig = !m.ports.some((p) => p.startsWith('Gigabit'));
+    out.push({
+      role: 'Access switch',
+      devices: list.map((s) => s.dev.name),
+      yourModel: m.label,
+      recommended: label('2960-24TT'),
+      status: id === '2960-24TT' ? 'ok' : 'change',
+      quantity: list.length,
+      why: `Busiest switch uses ${maxUsed} of ${m.ports.length} ports. ${id === '2960-24TT' ? 'The 2960-24TT is the default Packet Tracer switch, with 24 FastEthernet ports and 2 Gigabit uplinks.' : `The 2960-24TT adds Gigabit uplinks${noGig ? ' (yours has none)' : ''} and is the switch the generated config targets.`} ${list.some((s) => s.dev.auto) ? 'Some of these were added by the tool.' : ''} ${m.note}`.replace(/\s+/g, ' ').trim(),
+    });
   }
-  const fromTopology = devices.filter((d) => d.kind === 'firewall').length;
-  const quantity = Math.max(1, fromTopology);
-  const model =
-    endpoints <= 100
-      ? 'Cisco Secure Firewall 1010'
-      : 'Cisco Secure Firewall 1120';
-  const reason =
-    req.purpose === 'clinic'
-      ? 'a clinic holds patient data, so traffic should be inspected and filtered at the edge'
-      : 'a school needs content and threat filtering between students and the internet';
-  return {
-    role: 'firewall',
-    model,
-    quantity,
-    why:
-      `${endpoints} end devices and ${reason}. The ${model} class is sized for this ` +
-      `user count (throughput unverified). The ASA 5506-X is end-of-life, so it is not recommended for a real purchase; it is used only because it is the firewall model available in Packet Tracer. ` +
-      `Packet Tracer equivalent: ASA 5506-X.`,
-  };
-}
 
-function coreRecommendation(
-  devices: Device[],
-  mode: TopologyMode,
-  accessCount: number,
-  serverCount: number,
-): HardwareRecommendation {
-  const quantity = Math.max(
-    1,
-    devices.filter((d) => d.kind === 'l3switch' || d.id === 'CORE').length,
-  );
-  const downlinks = 1 + accessCount + serverCount;
-  const portsNeeded = Math.ceil(downlinks * SPARE_FACTOR);
-  const big = portsNeeded > 24;
-  const portLabel = big ? '48' : '24';
-  if (mode === 'roas') {
-    return {
-      role: 'core-switch',
-      model: big ? 'Cisco Catalyst 1000-48T-4G-L' : 'Cisco Catalyst 1000-24T-4G-L',
-      quantity,
-      why:
-        `Mode is roas, so the router does inter-VLAN routing and the core only needs layer 2. ` +
-        `It needs ${downlinks} ports (1 router uplink, ${accessCount} access switches, ` +
-        `${serverCount} servers), or ${portsNeeded} with 20% spare, so a ${portLabel}-port Catalyst 1000 fits. ` +
-        `Packet Tracer equivalent: Catalyst 2960-24TT (the model drawn in this design).`,
-    };
+  const ends = new Map<string, Inst[]>();
+  for (const i of insts) {
+    if (['pc', 'laptop', 'server', 'printer', 'ap'].includes(i.dev.category)) ends.set(i.model.id, [...(ends.get(i.model.id) ?? []), i]);
   }
-  return {
-    role: 'core-switch',
-    model: big ? 'Cisco Catalyst 9200L-48T-4G-E' : 'Cisco Catalyst 9200L-24T-4G-E',
-    quantity,
-    why:
-      `Mode is l3core, so the core switch holds the VLAN gateways (SVIs) and routes between VLANs. ` +
-      `That needs a layer 3 switch such as the Catalyst 9200L. It needs ${downlinks} ports ` +
-      `(1 router uplink, ${accessCount} access switches, ${serverCount} servers), or ` +
-      `${portsNeeded} with 20% spare, so a ${portLabel}-port model fits. ` +
-      `Packet Tracer equivalent: Catalyst 3650-24PS (the model drawn in this design).`,
-  };
-}
-
-function accessRecommendation(
-  req: Requirements,
-  devices: Device[],
-  wiredHosts: number,
-): HardwareRecommendation | null {
-  const quantity = devices.filter(
-    (d) => d.kind === 'switch' && d.name.startsWith('SW'),
-  ).length;
-  if (quantity === 0) {
-    return null;
+  for (const [, list] of ends) {
+    const m = list[0].model;
+    out.push({
+      role: CATEGORY_LABELS[m.category],
+      devices: list.map((s) => s.dev.name),
+      yourModel: m.label,
+      recommended: m.label,
+      status: 'ok',
+      quantity: list.length,
+      why: `${m.ptName} in Packet Tracer. ${m.note}`,
+    });
   }
-  const poe = needsPoe(req);
-  const portsWithSpare = wiredHosts; // the 22-port cap already leaves 1 spare port per switch
-  const perSwitch = ACCESS_PORTS - ACCESS_UPLINKS;
-  const minimum = Math.ceil(portsWithSpare / perSwitch);
-  const poeText = poe
-    ? 'PoE+ is recommended as an ASSUMPTION: the purpose (clinic, cafe) or guest Wi-Fi suggests access points or phones, but the input does not say how many.'
-    : 'PoE is not needed on the information given (no access points or phones were requested).';
-  const fit =
-    quantity >= minimum
-      ? `The topology uses ${quantity}, which covers that.`
-      : `The topology uses only ${quantity}, so add switches (at least ${minimum} are needed).`;
-  return {
-    role: 'access-switch',
-    model: poe ? 'Cisco Catalyst 1000-24P-4G-L' : 'Cisco Catalyst 1000-24T-4G-L',
-    quantity,
-    why:
-      `${wiredHosts} wired PCs and printers need ${portsWithSpare} host ports. ` +
-      `Each 24-port switch gives ${perSwitch} host ports after 1 uplink and 1 spare port, so at least ${minimum} are needed. ` +
-      `${fit} ${poeText} Packet Tracer equivalent: Catalyst 2960-24TT.`,
-  };
-}
-
-export function recommendHardware(
-  req: Requirements,
-  devices: Device[],
-  mode: TopologyMode,
-): HardwareRecommendation[] {
-  const pcs = sumCount(devices, 'pc');
-  const printers = sumCount(devices, 'printer');
-  const servers = sumCount(devices, 'server');
-  const wired = pcs + printers;
-  const endpoints = wired + servers;
-  const accessCount = devices.filter(
-    (d) => d.kind === 'switch' && d.name.startsWith('SW'),
-  ).length;
-
-  const result: HardwareRecommendation[] = [];
-  result.push(routerRecommendation(req, devices, mode, endpoints));
-  const firewall = firewallRecommendation(req, devices, endpoints);
-  if (firewall) {
-    result.push(firewall);
-  }
-  result.push(coreRecommendation(devices, mode, accessCount, servers));
-  const access = accessRecommendation(req, devices, wired);
-  if (access) {
-    result.push(access);
-  }
-  return result;
+  return out;
 }
