@@ -44,3 +44,30 @@ describe('one switch = one network', () => {
     expect(r.design.devices.filter((d) => d.category === 'printer')).toHaveLength(1);
   });
 });
+
+describe('several routers', () => {
+  it('3 routers, 4 switches, 8 PCs, 4 phones, 4 printers = 7 networks and builds', () => {
+    const a = autoNetworks(proj([['router', '2911', 3], ['switch', '2960-24TT', 4], ['pc', 'PC-PT', 8], ['ipphone', '7960', 4], ['printer', 'Printer-PT', 4]], 7));
+    expect(a.networkCount).toBe(7);
+    expect(a.notes.some((n) => n.includes('asked'))).toBe(false);
+    const r = buildAll(a.project);
+    expect(r.errors).toEqual([]);
+    expect(r.design.devices.filter((d) => d.category === 'router').length).toBe(3);
+    expect(r.design.devices.filter((d) => d.category === 'pc').length).toBe(8);
+    expect(r.matrix.length).toBeGreaterThan(0);
+    expect(r.matrix.every((m) => m.allowed)).toBe(true);
+    for (const n of a.project.networks.filter((x) => x.type === 'LAN')) {
+      const inLan = (c: string) => r.design.devices.filter((d) => d.category === c && d.networkIds[0] === n.id).length;
+      expect([inLan('pc'), inLan('ipphone'), inLan('printer')]).toEqual([2, 1, 1]);
+    }
+  });
+  it('sweep: 2 to 4 routers with 1 to 4 switches builds without errors', () => {
+    const bad: string[] = [];
+    for (let rt = 2; rt <= 4; rt += 1) for (let sw = 1; sw <= 4; sw += 1) {
+      const a = autoNetworks(proj([['router', '2911', rt], ['switch', '2960-24TT', sw], ['pc', 'PC-PT', 6]]));
+      const r = buildAll(a.project);
+      if (r.errors.length) bad.push(`${rt}r ${sw}s: ${String(r.errors[0])}`);
+    }
+    expect(bad).toEqual([]);
+  });
+});
