@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildDesign } from '../src/engine/build';
-import { cableFor } from '../src/engine/catalog';
+import { cableFor, CATALOG } from '../src/engine/catalog';
 import { buildCablingTable } from '../src/generators/cabling';
 import { generateConfigs, portRanges } from '../src/generators/configs';
 import { buildMatrix } from '../src/generators/matrix';
@@ -255,6 +255,19 @@ describe('single LAN and firewall', () => {
     // dhcp falls back to static behind a firewall
     expect(d.addresses.filter((a) => a.device.startsWith('PC')).every((a) => a.mode === 'static')).toBe(true);
     expect(d.messages.some((m) => /DHCP was replaced/.test(m.text))).toBe(true);
+  });
+});
+
+describe('router catalog vs the user\'s own Packet Tracer (screenshots, Dec 3 2026)', () => {
+  // Exactly the models visible in his Routers category.
+  const hisRouters = ['PT8200', '4331', '4321', 'IR8340', '1941', '2901', '2911', '819IOX', '819HGW', '829', '1240', 'IR1101', 'PT-Router', 'PT-Empty', '1841', '2620XM', '2621XM', '2811'];
+  it('offers only routers that exist in his Packet Tracer', () => {
+    const ours = CATALOG.filter((m) => m.category === 'router').map((m) => m.ptName);
+    for (const name of ours) expect(hisRouters).toContain(name);
+  });
+  it('has an entry for every router in his Packet Tracer', () => {
+    const ours = CATALOG.filter((m) => m.category === 'router').map((m) => m.ptName);
+    for (const name of hisRouters) expect(ours).toContain(name);
   });
 });
 
