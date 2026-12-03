@@ -179,3 +179,11 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .describe-key { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
 .describe-result ul { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
 .link-btn { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+
+.tpl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.tpl-chips .chip.on { background: rgba(47, 168, 188, 0.25); border-color: #2fa8bc; }
+.tpl-area { position: relative; margin: 8px 0; padding: 8px; border: 1px solid var(--line, rgba(255,255,255,0.14)); border-radius: 10px; }
+.tpl-name { width: calc(100% - 28px); box-sizing: border-box; margin-bottom: 6px; }
+.tpl-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tpl-counts .field input { width: 100%; box-sizing: border-box; }
+.tpl-area .x { position: absolute; top: 8px; right: 8px; }
