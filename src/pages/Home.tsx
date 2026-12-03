@@ -31,24 +31,31 @@ const MORE_TABS = [
 
 type TabId = (typeof TABS)[number]['id'] | (typeof MORE_TABS)[number]['id'];
 
-/** Beginner start: no networks to fill in - the tool places everything in one LAN itself. */
-const START: Project = {
-  name: '',
+/** First visit: a small sample is already drawn, so the first screen shows what the tool does. */
+const SAMPLE: Project = {
+  name: 'Sample network',
   baseBlock: '10.0.0.0/16',
   growthPercent: 25,
   networks: [],
-  devices: [],
+  devices: [
+    { id: 'd0', category: 'router', model: '2911', quantity: 1, networks: [] },
+    { id: 'd1', category: 'switch', model: '2960-24TT', quantity: 2, networks: [] },
+    { id: 'd2', category: 'pc', model: 'PC-PT', quantity: 4, networks: [] },
+  ],
+  wantedNetworks: 3,
 };
+const SAMPLE_AUTO = autoNetworks(SAMPLE);
 
 type Snap = { project: Project; drawn: Project | null };
 
 const NOTHING: Project = { name: '', baseBlock: '10.0.0.0/16', networks: [], devices: [] };
 
 export default function Home(): ReactElement {
-  const [project, setProject] = useState<Project>(START);
-  const [drawn, setDrawn] = useState<Project | null>(null);
+  const [project, setProject] = useState<Project>(SAMPLE);
+  const [drawn, setDrawn] = useState<Project | null>(SAMPLE_AUTO.project);
   const [dirty, setDirty] = useState(false);
-  const [autoNotes, setAutoNotes] = useState<string[]>([]);
+  const [autoNotes, setAutoNotes] = useState<string[]>(SAMPLE_AUTO.notes);
+  const [isSample, setIsSample] = useState(true);
   const [revealKey, setRevealKey] = useState(0);
   const [tab, setTab] = useState<TabId>('topology');
   const [past, setPast] = useState<Snap[]>([]);
@@ -89,9 +96,11 @@ export default function Home(): ReactElement {
 
   const edit = (next: Project): void => {
     setProject(next);
+    setIsSample(false);
     if (drawn) setDirty(true);
   };
   const draw = (): void => {
+    setIsSample(false);
     remember();
     const a = autoNetworks(project);
     setAutoNotes(a.notes);
@@ -168,6 +177,7 @@ export default function Home(): ReactElement {
                   You changed something. <button type="button" className="chip" onClick={draw}>Draw again</button> to update the design.
                 </div>
               ) : null}
+              {isSample ? <div className="dirty" role="status">This is a sample. Change the devices on the left, then press Draw my network to make your own.</div> : null}
               <ul className="stats">
                 <li><b>{result.design.project.name.trim() || 'Untitled'}</b><span>project</span></li>
                 <li><b>{result.design.devices.length}</b><span>devices</span></li>
