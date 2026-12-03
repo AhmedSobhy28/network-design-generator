@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { ExportBar } from '../components/ExportBar';
+import { AiReviewTab } from '../components/tabs/AiReviewTab';
 import { CablingTab } from '../components/tabs/CablingTab';
 import { ConfigsTab } from '../components/tabs/ConfigsTab';
 import { HardwareTab } from '../components/tabs/HardwareTab';
@@ -22,6 +23,7 @@ const MORE_TABS = [
   { id: 'configs', label: 'Configs' },
   { id: 'matrix', label: 'Ping tests' },
   { id: 'hardware', label: 'Devices to buy' },
+  { id: 'ai', label: 'AI review' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'] | (typeof MORE_TABS)[number]['id'];
@@ -132,6 +134,7 @@ export default function Home(): ReactElement {
                 {tab === 'matrix' && <MatrixTab rows={result.matrix} />}
                 {tab === 'cabling' && <CablingTab rows={result.cabling} />}
                 {tab === 'hardware' && <HardwareTab design={result.design} />}
+                {tab === 'ai' && <AiReviewTab design={result.design} />}
               </section>
               <ul className="messages">
                 {result.design.messages.map((m, i) => (
