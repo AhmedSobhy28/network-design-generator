@@ -22,26 +22,35 @@ type DeviceNodeData = { node: GraphNode } & Record<string, unknown>;
 type DeviceNode = Node<DeviceNodeData, 'device'>;
 
 /** PT-style node: just the device icon with the name and model printed underneath, no box. */
+const ICON = 64;
+
 function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
   const d = data.node;
+  // Both handles sit at the icon's center; the edge trims itself back to the icon edge, so a
+  // link always touches the icon exactly, whichever device is the edge's source.
+  const center = { top: ICON / 2, bottom: 'auto' as const };
   return (
     <div className="dev-node" title={`${d.label} - ${d.model}`}>
-      <Handle type="target" position={Position.Top} />
-      <DeviceIcon kind={d.category} size={64} />
+      <Handle type="target" position={Position.Top} style={center} />
+      <DeviceIcon kind={d.category} size={ICON} />
       <div className="dev-name">
         {d.label}
         {d.auto ? <span className="badge">auto</span> : null}
       </div>
       <div className="dev-model">{d.model}</div>
-      <Handle type="source" position={Position.Bottom} />
+      <Handle type="source" position={Position.Bottom} style={center} />
     </div>
   );
 }
 
 const nodeTypes = { device: DeviceNodeView };
 
-/** Straight PT-style link, trimmed at both ends so the link-up triangles sit clear of the icons. */
-const TRIM = 38;
+/**
+ * Straight PT-style link. Handles sit at each icon's center, so the line is clipped back by
+ * the icon radius at both ends: the cable and its green link-up triangle stop right at the
+ * icon edge - touching the device, never floating and never crossing it.
+ */
+const ICON_R = 30;
 
 function PortEdge(props: EdgeProps): ReactElement {
   const { sourceX, sourceY, targetX, targetY, style, markerEnd, markerStart, id } = props;
@@ -52,13 +61,13 @@ function PortEdge(props: EdgeProps): ReactElement {
   let sy = sourceY;
   let tx = targetX;
   let ty = targetY;
-  if (len > TRIM * 2 + 12) {
+  if (len > ICON_R * 2 + 12) {
     const ux = dx / len;
     const uy = dy / len;
-    sx += ux * TRIM;
-    sy += uy * TRIM;
-    tx -= ux * TRIM;
-    ty -= uy * TRIM;
+    sx += ux * ICON_R;
+    sy += uy * ICON_R;
+    tx -= ux * ICON_R;
+    ty -= uy * ICON_R;
   }
   const [path] = getStraightPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty });
   return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />;
