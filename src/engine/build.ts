@@ -159,7 +159,7 @@ function inferRouterLans(
   };
   const lanIds = gates.map((_, i) => {
     const id = newId();
-    networks.push({ id, name: `LAN ${i + 1}`, type: 'LAN', dhcp: true });
+    networks.push({ id, name: `LAN ${i + 1}`, type: 'LAN', dhcp: false });
     return id;
   });
   const model = (d: Project['devices'][number]) => getModel(d.model);
@@ -221,7 +221,7 @@ function normalize(project: Project): { networks: NetworkInput[]; devices: Proje
     }
     let n = networks.length + 1;
     while (networks.some((x) => x.id === `n${n}`)) n += 1;
-    const lan: NetworkInput = { id: `n${n}`, name: 'My LAN', type: 'LAN', dhcp: true };
+    const lan: NetworkInput = { id: `n${n}`, name: 'My LAN', type: 'LAN', dhcp: false };
     networks.push(lan);
     lans = [lan];
     notes.push('Everything was placed in one LAN called "My LAN". Add more networks under Advanced options if you ever need separate places.');
@@ -639,7 +639,7 @@ function build(rawProject: Project): Design {
     };
     const gw = net.core ? undefined : hasGateway(net.id);
     const members = insts.filter((i) => i.dev.networkIds.includes(net.id));
-    let dhcp = net.dhcp !== false && !net.core;
+    let dhcp = net.dhcp === true && !net.core;
     if (dhcp && !gw) dhcp = false;
     if (dhcp && gw?.dev.category === 'firewall') {
       dhcp = false;
