@@ -73,13 +73,28 @@ function FullGraphExporter(): null {
       const w = Math.min(Math.max(Math.round(b.width + pad * 2), 900), 6000);
       const h = Math.min(Math.max(Math.round(b.height + pad * 2 + 40), 500), 6000);
       const v = getViewportForBounds(b, w, h, 0.1, 2, 0.08);
-      const blob = await toBlob(vp, {
-        backgroundColor: '#070B14',
-        width: w,
-        height: h,
-        pixelRatio: scale,
-        style: { width: `${w}px`, height: `${h}px`, transform: `translate(${v.x}px, ${v.y}px) scale(${v.zoom})` },
-      });
+      // Capture a finished picture: stop the reveal animation first, or devices that have not
+      // faded in yet (and anything below the first rows on a slow phone) come out blank.
+      const root = document.documentElement;
+      root.classList.add('ndg-exporting');
+      let blob: Blob | null;
+      try {
+        await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        await new Promise((r) => window.setTimeout(r, 250));
+        const opts = {
+          backgroundColor: '#070B14',
+          width: w,
+          height: h,
+          pixelRatio: Math.min(scale, w * h * scale * scale > 36_000_000 ? 1 : scale),
+          cacheBust: false,
+          style: { width: `${w}px`, height: `${h}px`, transform: `translate(${v.x}px, ${v.y}px) scale(${v.zoom})` },
+        };
+        // The first render only warms up fonts and icons (some browsers skip them the first time).
+        await toBlob(vp, { ...opts, pixelRatio: 0.2 });
+        blob = await toBlob(vp, opts);
+      } finally {
+        root.classList.remove('ndg-exporting');
+      }
       if (blob === null) throw new Error('PNG export failed: the browser could not render the graph.');
       return blob;
     });
