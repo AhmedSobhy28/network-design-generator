@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface DropdownOption {
   value: string;
@@ -136,7 +137,7 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
         <span className="dd-text">{text}</span>
         <span className="dd-caret" aria-hidden="true">▾</span>
       </button>
-      {open ? (
+      {open ? createPortal(
         <ul ref={list} id={id} className="dd-list" role="listbox" aria-label={label} style={{ position: 'fixed', top: pos.top, left: pos.left, right: pos.right, minWidth: pos.minWidth, maxHeight: pos.maxHeight }}>
           {options.map((o, i) => (
             <li
@@ -153,7 +154,8 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
               {o.label}
             </li>
           ))}
-        </ul>
+        </ul>,
+        document.body,
       ) : null}
     </>
   );
