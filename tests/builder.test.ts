@@ -369,13 +369,31 @@ describe('beginner inference', () => {
     }
   });
 
-  it('spreads switches and end devices evenly over the three routers', () => {
+  it('gives each router a switch and groups end devices by type, two per switch', () => {
     const d = buildDesign(campus());
+    const swOf = (name: string): string => {
+      const l = d.links.find((x) => (x.from.device === name || x.to.device === name));
+      return l!.from.device === name ? l!.to.device : l!.from.device;
+    };
     const lanOf = (name: string): string => d.devices.find((x) => x.name === name)!.networkIds[0];
-    const swLans = ['SW1', 'SW2', 'SW3', 'SW4'].map(lanOf);
-    expect(new Set(swLans).size).toBe(3);
-    const pcLans = ['PC1', 'PC2', 'PC3', 'PC4'].map(lanOf);
-    expect(new Set(pcLans).size).toBe(3);
+    expect(new Set(['SW1', 'SW2', 'SW3', 'SW4'].map(lanOf)).size).toBe(3);
+    expect(swOf('PRN1')).toBe(swOf('PRN2'));
+    expect(swOf('LAP1')).toBe(swOf('LAP2'));
+    expect(swOf('PC1')).toBe(swOf('PC2'));
+    expect(swOf('PC3')).toBe(swOf('PC4'));
+  });
+
+  it('links the routers directly (R2 - R1 - R3), no switch joins them, serial when Gigabit ports run out', () => {
+    const d = buildDesign(campus());
+    const wan = d.links.filter((l) => l.kind === 'wan');
+    expect(wan).toHaveLength(2);
+    const pairs = wan.map((l) => [l.from.device, l.to.device].sort().join('-')).sort();
+    expect(pairs).toEqual(['R1-R2', 'R1-R3']);
+    expect(wan.every((l) => l.cable === 'Serial DCE' && l.dce)).toBe(true);
+    expect(d.devices.filter((x) => x.auto)).toHaveLength(0);
+    expect(d.messages.some((m) => m.text.includes('NIM-2T') && m.text.includes('R1'))).toBe(true);
+    const subnets = d.subnets.filter((s) => s.type === 'WAN');
+    expect(subnets.every((s) => s.prefix === 30)).toBe(true);
   });
 
   it('every router has routes to every other LAN', () => {
