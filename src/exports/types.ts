@@ -1,11 +1,11 @@
-import type { DeviceConfig, NetworkDesign } from '../types/network';
-import type { ConnectivityRow } from '../generators/connectivity';
+import type { Design, DeviceConfig } from '../types/project';
 import type { CablingRow } from '../generators/cabling';
+import type { MatrixRow } from '../generators/matrix';
 
 export interface ExportBundle {
-  design: NetworkDesign;
+  design: Design;
   configs: DeviceConfig[];
-  matrix: ConnectivityRow[];
+  matrix: MatrixRow[];
   cabling: CablingRow[];
   generatedAt: string;
 }
