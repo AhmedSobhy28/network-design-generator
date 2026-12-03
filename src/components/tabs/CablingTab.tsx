@@ -10,7 +10,7 @@ export function CablingTab({ rows }: { rows: CablingRow[] }): ReactElement {
     <div className="table-wrap">
       <table>
         <thead>
-          <tr><th>#</th><th>From</th><th>Port</th><th>To</th><th>Port</th><th>Cable</th><th>Network</th><th>Note</th></tr>
+          <tr><th>#</th><th>From</th><th>Port</th><th>To</th><th>Port</th><th>Cable</th><th>Network</th><th>Note</th><th>In Packet Tracer</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
@@ -23,6 +23,7 @@ export function CablingTab({ rows }: { rows: CablingRow[] }): ReactElement {
               <td>{r.cable}</td>
               <td>{r.network}</td>
               <td>{r.note}</td>
+              <td className="steps">{r.steps}</td>
             </tr>
           ))}
         </tbody>
