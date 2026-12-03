@@ -27,12 +27,14 @@ export interface GraphEdge {
 const X_GAP = 230;
 const Y_GAP = 190;
 
+function short(port: string): string {
+  return port.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').replace('Serial', 'Se');
+}
+
 function portSpan(ports: string[]): string {
-  if (ports.length === 1) return ports[0];
-  const m = /^(.*\/)?(\D*)(\d+)$/.exec(ports[0]);
+  if (new Set(ports).size === 1) return short(ports[0]);
   const last = /(\d+)$/.exec(ports[ports.length - 1]);
-  if (!m || !last) return `${ports[0]} ...`;
-  return `${ports[0]} - ${last[1]}`;
+  return last ? `${short(ports[0])} - ${last[1]}` : `${short(ports[0])} ...`;
 }
 
 /**
@@ -109,7 +111,7 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
       id: l.id,
       source: l.from.device,
       target: l.to.device,
-      label: `${l.from.port.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').replace('Serial', 'Se')} | ${l.to.port.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').replace('Serial', 'Se')}`,
+      label: `${short(l.from.port)} | ${short(l.to.port)}`,
       cable: l.cable,
       kind: l.kind,
     });
