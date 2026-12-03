@@ -34,9 +34,10 @@ export function CablingTab({ rows }: { rows: CablingRow[] }): ReactElement {
         ))}
       </ul>
       <p className="note">
-        {rows.length} cables. Rule used (from the Packet Tracer help): different kinds of device get a straight-through
-        cable, the same kind get a cross-over. Packet Tracer's automatic cable (the lightning bolt) picks the right
-        one for you. For console access use the Console cable from a PC to the device's Console port.
+        {rows.length} cables. Rule used (from the Packet Tracer help): different kinds of device get a Copper
+        Straight-Through cable, the same kind get a Copper Cross-Over. Packet Tracer's "Automatically Choose
+        Connection Type" (the lightning bolt) picks the right one for you. For console access use the Console
+        cable from a PC to the device's Console port.
         Port names come from the catalog: models marked "recalled" in the hardware tab should be checked on the
         device's Physical tab.
       </p>
