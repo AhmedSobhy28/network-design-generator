@@ -210,3 +210,19 @@ select.tab.more.active { border-color: var(--primary); color: var(--primary); }
 .code-line .why.ar { display: block; grid-column: 1 / -1; color: #7ee0c3; font-family: inherit; font-size: 12px; font-style: normal; text-align: right; border-right: 2px solid #7ee0c3; padding-right: 8px; margin: 0; }
 .code-line:has(.why.ar) { row-gap: 3px; margin-bottom: 10px; }
 .code-line .why.ar.unknown { color: #8a93a6; }
+
+/* Custom dropdowns: open right under the button, never the browser's own popup. */
+.dd-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font: inherit; cursor: pointer; text-align: left; min-width: 0; }
+.dd-btn:hover:not(:disabled) { border-color: var(--primary); }
+.dd-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.dd-btn:disabled { opacity: 0.6; cursor: default; }
+.dd-btn.active { border-color: var(--primary); color: var(--primary); }
+.dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-caret { opacity: 0.7; font-size: 0.8em; }
+.builder .dd-btn { background: var(--bg); border-radius: 8px; padding: 7px 8px; width: 100%; }
+.item-line .dd-btn { flex: 1 1 90px; width: auto; }
+.why-pick .dd-btn { background: var(--bg); border-radius: 8px; min-width: 110px; }
+.dd-list { z-index: 1000; margin: 0; padding: 4px; list-style: none; overflow-y: auto; background: #0B1220; color: var(--text); border: 1px solid var(--primary); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
+.dd-opt { padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.dd-opt.active { background: color-mix(in srgb, var(--primary) 22%, #0B1220); }
+.dd-opt[aria-selected='true'] { color: var(--primary); font-weight: 600; }
