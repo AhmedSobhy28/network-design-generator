@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildAll } from '../src/hooks/useDesign';
 import { autoNetworks } from '../src/utils/autonets';
+import { generateConfigs } from '../src/generators/configs';
+import { buildCablingTable } from '../src/generators/cabling';
+import { buildMatrix } from '../src/generators/matrix';
+import { decodePkt, exportPkt } from '../src/exports/pkt';
 import type { Project } from '../src/types/project';
 
 const proj = (devs: Array<[string, string, number]>, wanted?: number): Project => ({
@@ -45,7 +49,21 @@ describe('one switch = one network', () => {
   });
 });
 
+const pktFiles = import.meta.glob('../public/pkt/*.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const loadPkt = async (file: string): Promise<unknown> => JSON.parse(pktFiles[`../public/pkt/${file}`]);
+
 describe('several routers', () => {
+  it('Ahmed case exports to PKT with every cable, no warning, and every ping has a reason', async () => {
+    const a = autoNetworks(proj([['router', '2911', 3], ['switch', '2960-24TT', 4], ['pc', 'PC-PT', 8], ['ipphone', '7960', 4], ['printer', 'Printer-PT', 4]], 7));
+    const r = buildAll(a.project);
+    const b = { design: r.design, configs: generateConfigs(r.design), matrix: buildMatrix(r.design), cabling: buildCablingTable(r.design), generatedAt: 'x' };
+    const { bytes, result } = await exportPkt(b, loadPkt);
+    expect(result.warnings).toEqual([]);
+    expect(result.links).toBe(r.design.links.length);
+    expect((await decodePkt(bytes)).length).toBeGreaterThan(1000);
+    expect(b.matrix.every((m) => m.reason.length > 0)).toBe(true);
+    expect(r.design.subnets.filter((x) => x.type === 'LAN')).toHaveLength(4);
+  });
   it('3 routers, 4 switches, 8 PCs, 4 phones, 4 printers = 7 networks and builds', () => {
     const a = autoNetworks(proj([['router', '2911', 3], ['switch', '2960-24TT', 4], ['pc', 'PC-PT', 8], ['ipphone', '7960', 4], ['printer', 'Printer-PT', 4]], 7));
     expect(a.networkCount).toBe(7);
