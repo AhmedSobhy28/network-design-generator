@@ -6,7 +6,6 @@ import type { Category, DeviceInput, NetworkInput, Project } from '../types/proj
 import { EXAMPLES } from '../utils/examples';
 import { askGemini } from '../utils/gemini';
 import { buildDescribePrompt, extractJson, specToProject } from '../utils/describe';
-import { MAX_OFFICES } from '../utils/offices';
 import { RULE_LINE } from '../utils/autonets';
 
 interface BuilderProps {
@@ -125,7 +124,7 @@ export function Builder({ value, onChange, rowErrors, onDescribe }: BuilderProps
       <section className="step" aria-label="Networks">
         <h3><span className="step-num">2</span> How many networks?</h3>
         <label className="field tiny"><span className="label">How many networks</span>
-          <input aria-label="How many networks" type="number" min={1} max={MAX_OFFICES} value={value.wantedNetworks ?? ''} placeholder="auto" onChange={(e) => onChange({ ...value, wantedNetworks: e.target.value === '' ? undefined : Math.max(1, Math.min(MAX_OFFICES, toQty(e.target.value) || 1)) })} />
+          <input aria-label="How many networks" type="number" min={1} max={30} value={value.wantedNetworks ?? ''} placeholder="auto" onChange={(e) => onChange({ ...value, wantedNetworks: e.target.value === '' ? undefined : Math.max(1, Math.min(30, toQty(e.target.value) || 1)) })} />
         </label>
         <p className="hint">{RULE_LINE}</p>
       </section>
