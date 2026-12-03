@@ -81,3 +81,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--primary) 6%, transparent);
 .layout > * { min-width: 0; }
 .result { min-width: 0; }
 .hw-card > svg { flex: 0 0 52px; width: 52px; height: 52px; }
+.code-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: 18px; align-items: start; }
+.code-line code { overflow-x: auto; scrollbar-width: none; }
+.why { white-space: normal; text-align: left; max-width: none; }
+@media (max-width: 700px) { .code-line { grid-template-columns: 1fr; gap: 0; } .why { margin-bottom: 4px; } .dept { grid-template-columns: 1fr 60px 60px 30px; } .shell { padding: 14px; } }
