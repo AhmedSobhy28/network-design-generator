@@ -135,6 +135,7 @@ function PortEdge(props: EdgeProps): ReactElement {
 const edgeTypes = { port: PortEdge };
 
 const CABLE_STYLE: Record<string, { color: string; dash?: string; width?: number }> = {
+  Wireless: { color: '#7CF5C8', dash: '3 5', width: 1.6 },
   // Colors echo Packet Tracer's own cable icons: copper is dark there, so on this dark
   // canvas copper is light; serial is red and console is light blue, as in PT.
   'Copper Straight-Through': { color: '#C7D2E8', width: 2 },
