@@ -310,7 +310,10 @@ function build(project: Project): Design {
       }
     } else if (sw.length > 1 && root) {
       for (const s of sw.slice(1)) {
-        connect(root, takePort(root, 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
+        // Extra switches uplink straight to the gateway while it has free ports (the PT-style
+        // star a student draws by hand); only chain to the first switch when the gateway is full.
+        const hub = gw && freePorts(gw) > 0 ? gw : root;
+        connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
       }
     }
     const hubs: Inst[] = gwIsL3 && gw ? [gw, ...sw] : sw;
