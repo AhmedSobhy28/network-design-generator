@@ -28,7 +28,7 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
   const d = data.node;
   // Both handles sit at the icon's center; the edge trims itself back to the icon edge, so a
   // link always touches the icon exactly, whichever device is the edge's source.
-  const center = { top: ICON / 2, bottom: 'auto' as const };
+  const center = { top: ICON / 2, bottom: 'auto' as const, left: '50%', transform: 'translate(-50%, -50%)' };
   return (
     <div className="dev-node" title={`${d.label} - ${d.model}`}>
       <Handle type="target" position={Position.Top} style={center} />
