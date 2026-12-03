@@ -8,7 +8,9 @@ export type Category =
   | 'laptop'
   | 'server'
   | 'printer'
-  | 'ap';
+  | 'ipphone'
+  | 'ap'
+  | 'other';
 
 export type NetworkType = 'LAN' | 'WAN';
 export type WanMedium = 'ethernet' | 'serial';
