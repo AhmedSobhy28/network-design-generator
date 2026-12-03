@@ -150,6 +150,10 @@ function prefersReducedMotion(): boolean {
 }
 
 export interface CanvasEdits {
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   onMove: (positions: Record<string, { x: number; y: number }>) => void;
   onLink: (a: string, b: string) => void;
   onUnlink: (pairs: { a: string; b: string }[]) => void;
@@ -260,6 +264,8 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         <button type="button" className="chip" onClick={() => setSkipped(true)} disabled={!animate}>
           Skip
         </button>
+        {edits ? <button type="button" className="chip" onClick={() => edits.onUndo()} disabled={!edits.canUndo} title="Ctrl+Z">Undo</button> : null}
+        {edits ? <button type="button" className="chip" onClick={() => edits.onRedo()} disabled={!edits.canRedo} title="Ctrl+Shift+Z">Redo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onResetLayout()}>Reset layout</button> : null}
       </div>
       {note ? (
