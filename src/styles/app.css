@@ -85,3 +85,28 @@ tbody tr:hover { background: color-mix(in srgb, var(--primary) 6%, transparent);
 .code-line code { overflow-x: auto; scrollbar-width: none; }
 .why { white-space: normal; text-align: left; max-width: none; }
 @media (max-width: 700px) { .code-line { grid-template-columns: 1fr; gap: 0; } .why { margin-bottom: 4px; } .dept { grid-template-columns: 1fr 60px 60px 30px; } .shell { padding: 14px; } }
+
+/* ---------- builder ---------- */
+.builder h2 { font-size: 16px; margin-bottom: 12px; }
+.builder select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; font: inherit; min-width: 0; }
+.builder .row2 { grid-template-columns: 1fr 110px; }
+.group { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 6px; margin-bottom: 14px; }
+.group-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.group-head h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-bottom: 8px; animation: rise 0.25s ease both; }
+.item-line { display: flex; gap: 6px; align-items: center; }
+.item-line input { flex: 1 1 90px; min-width: 0; }
+.item-line select { flex: 1 1 90px; }
+.item-line .qty { flex: 0 0 62px; width: 62px; }
+.item-opts { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.item-opts .inline { display: flex; gap: 6px; align-items: center; }
+.x { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; width: 28px; height: 30px; cursor: pointer; flex: 0 0 28px; }
+.x:hover { color: var(--danger); border-color: var(--danger); }
+.pill { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; cursor: pointer; background: var(--bg); color: var(--muted); }
+.pill.on { border-color: var(--primary); color: var(--text); background: color-mix(in srgb, var(--primary) 14%, var(--bg)); }
+.pill input { display: none; }
+.dim { color: var(--muted); font-size: 11px; }
+.hint { color: var(--muted); font-size: 11px; }
+.sub { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 14px 0 6px; }
+.cable-help { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.error ul { margin: 6px 0 0; padding-left: 18px; }
