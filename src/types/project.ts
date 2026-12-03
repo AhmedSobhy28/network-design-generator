@@ -58,6 +58,8 @@ export interface Project {
   baseBlock: string;
   /** Extra host room per LAN, in percent. Default 25. */
   growthPercent?: number;
+  /** How many networks the person asked for (only a hint; the rule decides and a note shows any mismatch). */
+  wantedNetworks?: number;
   networks: NetworkInput[];
   devices: DeviceInput[];
   /** Cables the user drew by hand on the drawing, by device name. */
