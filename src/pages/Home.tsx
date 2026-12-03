@@ -215,6 +215,7 @@ export default function Home(): ReactElement {
           )}
         </main>
       </div>
+      <footer className="site-footer">© 2026 Ahmed Sobhy</footer>
     </div>
   );
 }
