@@ -4,12 +4,13 @@ import type { ReactElement } from 'react';
 import type { DesignResult } from '../hooks/useDesign';
 import { getFullGraphExporter } from '../utils/canvasExport';
 
-type Kind = 'zip' | 'pdf' | 'png' | 'json' | 'cabling' | 'matrix';
+type Kind = 'zip' | 'pdf' | 'png' | 'pkt' | 'json' | 'cabling' | 'matrix';
 
 const BUTTONS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'zip', label: 'ZIP', hint: 'Everything: README, JSON, CSVs and one config file per device' },
   { kind: 'pdf', label: 'PDF', hint: 'Printable report with tables and configs' },
   { kind: 'png', label: 'PNG', hint: 'Topology image (switches to the Topology tab first)' },
+  { kind: 'pkt', label: 'PKT (beta)', hint: 'Packet Tracer file with devices, cables, addresses and configs. Beta: not tested on every model' },
   { kind: 'json', label: 'JSON', hint: 'The full design as data' },
   { kind: 'cabling', label: 'Cabling CSV', hint: 'Cabling table for a spreadsheet' },
   { kind: 'matrix', label: 'Matrix CSV', hint: 'Ping matrix for a spreadsheet' },
@@ -25,10 +26,12 @@ interface ExportBarProps {
 export function ExportBar({ result, showTopology }: ExportBarProps): ReactElement {
   const [busy, setBusy] = useState<Kind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const run = async (kind: Kind): Promise<void> => {
     setBusy(kind);
     setError(null);
+    setNote(null);
     try {
       const ex = await import('../exports');
       const now = new Date().toISOString();
@@ -44,6 +47,12 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
       const text = (s: string, type: string): Blob => new Blob([s], { type });
       if (kind === 'zip') ex.downloadBlob(await ex.exportZip(bundle), name('zip'));
       if (kind === 'pdf') ex.downloadBlob(ex.exportPdf(bundle), name('pdf'));
+      if (kind === 'pkt') {
+        const { bytes, result } = await ex.exportPkt(bundle, ex.fetchLoader(import.meta.env.BASE_URL));
+        ex.downloadBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name('pkt'));
+        const extra = result.warnings.length ? ` ${result.warnings.length} item(s) were adjusted or left out: ${result.warnings.slice(0, 3).join(' | ')}${result.warnings.length > 3 ? ' ...' : ''}` : '';
+        setNote(`PKT is a beta: it is not tested in real Packet Tracer on every model yet.${extra}`);
+      }
       if (kind === 'json') ex.downloadBlob(text(ex.exportJson(bundle), 'application/json'), name('json'));
       if (kind === 'cabling') ex.downloadBlob(text(ex.cablingToCsv(result.cabling), 'text/csv'), name('cabling.csv'));
       if (kind === 'matrix') ex.downloadBlob(text(ex.matrixToCsv(result.matrix), 'text/csv'), name('matrix.csv'));
@@ -85,6 +94,7 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
           </option>
         ))}
       </select>
+      {note ? <span className="export-note" role="status">{note}</span> : null}
       {error ? <span className="export-error" role="alert">{error}</span> : null}
     </div>
   );
