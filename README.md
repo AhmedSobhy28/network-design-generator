@@ -10,7 +10,9 @@ The logic is a rule-based engine in TypeScript. No AI decides anything at run ti
 1. Give the project a name.
 2. Say how many networks. Rule: each switch with its end devices is one network, and each router counts as one more. So networks = switches + routers.
 3. Add devices (router, switch, PC, IP phone, printer, server, and so on) with the Packet Tracer model and the quantity.
-4. Press Draw. Cables, IPs and configs are made for you. You can drag devices, draw extra cables by hand, and undo or redo.
+4. Press Draw. Cables, IPs and configs are made for you. You can drag devices, draw extra cables by hand, and undo or redo. The drawing refits when the window changes size, and the Fit button brings it back after you move or zoom.
+
+Your design is kept in this browser automatically (the design only, no passwords or keys). Download > JSON saves it as a file and "Open saved design (JSON)" opens it again. A bad file shows an error and changes nothing.
 
 ## What you get
 - **Drawing**: a tree (internet or core router on top, then routers, switches, end devices) with port names on the cables. With 5 or more routers the routers form a tree.
@@ -31,12 +33,15 @@ The logic is a rule-based engine in TypeScript. No AI decides anything at run ti
 ```
 npm ci
 npm run dev
-npm test        # unit tests (engine, generators, exports, layout)
+npm test        # unit tests (engine, generators, exports, layout, autosave and import)
+npm run build && npm run test:e2e   # browser tests (Playwright): the drawing stays in frame after resize
 npm run lint
 npm run build
 ```
 
 Layout: `src/engine` (sizing, VLSM, topology, hardware, design), `src/generators` (IOS, matrix, cabling), `src/components`, `src/pages`, `src/hooks`, `src/exports`, `src/utils`, `tests/`, `docs/`, `public/pkt` (Packet Tracer model data made by `scripts/gen-pkt-data.py`).
+
+Security: see [SECURITY.md](SECURITY.md). Dependabot keeps dependencies and workflows up to date.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CONTRACT.md](docs/CONTRACT.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
