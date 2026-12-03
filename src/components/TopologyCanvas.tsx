@@ -40,10 +40,27 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
 
 const nodeTypes = { device: DeviceNodeView };
 
-/** Straight PT-style link: a clean line with a link-up triangle at each end, like Packet Tracer. */
+/** Straight PT-style link, trimmed at both ends so the link-up triangles sit clear of the icons. */
+const TRIM = 38;
+
 function PortEdge(props: EdgeProps): ReactElement {
   const { sourceX, sourceY, targetX, targetY, style, markerEnd, markerStart, id } = props;
-  const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const len = Math.hypot(dx, dy);
+  let sx = sourceX;
+  let sy = sourceY;
+  let tx = targetX;
+  let ty = targetY;
+  if (len > TRIM * 2 + 12) {
+    const ux = dx / len;
+    const uy = dy / len;
+    sx += ux * TRIM;
+    sy += uy * TRIM;
+    tx -= ux * TRIM;
+    ty -= uy * TRIM;
+  }
+  const [path] = getStraightPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty });
   return <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />;
 }
 
@@ -131,7 +148,8 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
   );
 
   return (
-    <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology">
+    <div className="canvas-stack">
+      <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology">
       <div className="canvas-actions">
         <button type="button" className="chip" onClick={() => { setSkipped(false); setReplayNonce((n) => n + 1); }}>
           Replay
@@ -155,6 +173,7 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         <Background color="#1F2A44" gap={22} />
         <Controls showInteractive={false} />
       </ReactFlow>
+      </div>
       <ul className="legend">
         <li><i style={{ background: '#C7D2E8' }} /> Copper Straight-Through</li>
         <li><i style={{ background: '#C7D2E8', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 3px, #0B1220 3px 6px)' }} /> Copper Cross-Over</li>
