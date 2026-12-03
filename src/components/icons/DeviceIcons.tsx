@@ -11,7 +11,9 @@ export const DEVICE_KINDS: readonly DeviceKind[] = [
   'pc',
   'laptop',
   'printer',
+  'ipphone',
   'ap',
+  'other',
   'cloud',
 ] as const;
 const KIND_LABELS: Record<DeviceKind, string> = {
@@ -23,7 +25,9 @@ const KIND_LABELS: Record<DeviceKind, string> = {
   pc: 'PC',
   laptop: 'Laptop',
   printer: 'Printer',
+  ipphone: 'IP phone',
   ap: 'Access point',
+  other: 'End device',
   cloud: 'Internet',
 };
 const KIND_COLORS: Record<DeviceKind, string> = {
@@ -35,7 +39,9 @@ const KIND_COLORS: Record<DeviceKind, string> = {
   pc: '#5E6B85',
   laptop: '#5E6B85',
   printer: '#5E6B85',
+  ipphone: '#5E6B85',
   ap: '#5E6B85',
+  other: '#5E6B85',
   cloud: '#8FA3C0',
 };
 export interface DeviceIconProps {
@@ -200,6 +206,41 @@ function ApIcon({ c }: { c: string }): ReactNode {
   );
 }
 
+/** Cisco 7960-style IP phone: wedge base with screen, keypad dots and a handset. */
+function PhoneIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      {/* base wedge */}
+      <path d="M12 46 L52 46 L46 31 L18 31 Z" fill={c} stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      {/* display */}
+      <rect x="30" y="34" width="12" height="7" rx="1" fill="#8FC3EE" stroke="#2A3242" strokeWidth="1" />
+      {/* keypad dots */}
+      <g fill="#B9C4DA">
+        <circle cx="22" cy="42" r="1.1" />
+        <circle cx="26.5" cy="42" r="1.1" />
+        <circle cx="22" cy="38" r="1.1" />
+        <circle cx="26.5" cy="38" r="1.1" />
+      </g>
+      {/* handset resting on the right side */}
+      <path d="M39 31 L45 15 L51 18 L46 31 Z" fill="#424C61" stroke="#2A3242" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="48" cy="15.5" r="3.4" fill="#424C61" stroke="#2A3242" strokeWidth="1.3" />
+    </>
+  );
+}
+
+/** Generic wired end device: a small desktop box under an identification ring (rename it in PT). */
+function OtherIcon({ c }: { c: string }): ReactNode {
+  return (
+    <>
+      <path d="M16 34 L48 34 L52 40 L52 48 L12 48 L12 40 Z" fill={c} stroke="#2A3242" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="32" cy="24" r="9" fill="#75829E" stroke="#2A3242" strokeWidth="1.4" />
+      <circle cx="32" cy="24" r="5" fill="none" stroke="#B9C4DA" strokeWidth="1.4" />
+      <circle cx="32" cy="24" r="1.6" fill="#B9C4DA" />
+      <circle cx="18" cy="44" r="1.3" fill="#7CF5C8" />
+    </>
+  );
+}
+
 /** Internet cloud. */
 function CloudIcon({ c }: { c: string }): ReactNode {
   return (
@@ -229,10 +270,14 @@ function renderKind(kind: DeviceKind, c: string): ReactNode {
       return <PcIcon c={c} />;
     case 'printer':
       return <PrinterIcon c={c} />;
+    case 'ipphone':
+      return <PhoneIcon c={c} />;
     case 'laptop':
       return <LaptopIcon c={c} />;
     case 'ap':
       return <ApIcon c={c} />;
+    case 'other':
+      return <OtherIcon c={c} />;
     case 'cloud':
       return <CloudIcon c={c} />;
   }
