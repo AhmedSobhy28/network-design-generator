@@ -50,6 +50,9 @@ export function checkLink(design: Design, a: string, b: string): LinkCheck {
   if (design.links.some((l) => (l.from.device === a && l.to.device === b) || (l.from.device === b && l.to.device === a))) {
     return { ok: false, reason: `${a} and ${b} are already connected by a cable.` };
   }
+  if (da.category === 'smartphone' || da.category === 'tablet' || db.category === 'smartphone' || db.category === 'tablet') {
+    return { ok: false, reason: 'Smartphones and tablets have no cable port. They join the network over Wi-Fi through an access point.' };
+  }
   if (isEndDevice(da.category) && isEndDevice(db.category)) {
     return { ok: false, reason: `${a} and ${b} are both end devices. Plug each one into a switch (or router) instead of cabling them to each other.` };
   }
