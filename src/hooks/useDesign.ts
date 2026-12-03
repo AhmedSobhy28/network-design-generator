@@ -15,14 +15,19 @@ export interface DesignResult {
   cabling: CablingRow[];
   /** Set when generation failed; the other fields are then empty. */
   errors: string[];
+  /** First error per device row, so the builder can show it next to the row. */
+  rowErrors: Record<string, string>;
 }
 
 /** Runs the whole pipeline for a project. Pure and synchronous. */
 export function buildAll(project: Project): DesignResult {
   const design = buildDesign(project);
-  const errors = design.messages.filter((m) => m.level === 'error').map((m) => m.text);
+  const bad = design.messages.filter((m) => m.level === 'error');
+  const errors = bad.map((m) => m.text);
+  const rowErrors: Record<string, string> = {};
+  for (const m of bad) if (m.deviceId && !rowErrors[m.deviceId]) rowErrors[m.deviceId] = m.text;
   if (errors.length > 0 || design.devices.length === 0) {
-    return { design, configs: [], matrix: [], cabling: [], errors: errors.length > 0 ? errors : ['Could not generate a design.'] };
+    return { design, configs: [], matrix: [], cabling: [], errors: errors.length > 0 ? errors : ['Could not generate a design.'], rowErrors };
   }
   return {
     design,
@@ -30,6 +35,7 @@ export function buildAll(project: Project): DesignResult {
     matrix: buildMatrix(design),
     cabling: buildCablingTable(design),
     errors: [],
+    rowErrors,
   };
 }
 
