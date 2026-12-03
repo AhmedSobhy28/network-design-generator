@@ -2,11 +2,14 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import type { DeviceConfig } from '../../types/project';
+import { explainAr } from '../../utils/arabicExplain';
 
 export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactElement {
   const [selected, setSelected] = useState(configs[0]?.deviceId ?? '');
   const [showWhy, setShowWhy] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [ar, setAr] = useState(false);
+  const [copiedAr, setCopiedAr] = useState(false);
   const current = configs.find((c) => c.deviceId === selected) ?? configs[0];
 
   if (!current) return <p className="note">No configurations were generated.</p>;
@@ -18,6 +21,16 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const copyAr = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(current.lines.map((l) => (l.cmd.trim() ? `${l.cmd}   ! ${explainAr(l.cmd).text}` : l.cmd)).join('\n'));
+      setCopiedAr(true);
+      window.setTimeout(() => setCopiedAr(false), 1500);
+    } catch {
+      setCopiedAr(false);
     }
   };
 
@@ -41,6 +54,11 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
           <input type="checkbox" checked={showWhy} onChange={(e) => setShowWhy(e.target.checked)} />
           <span>Explain each line</span>
         </label>
+        <label className="toggle small">
+          <input type="checkbox" checked={ar} onChange={(e) => setAr(e.target.checked)} />
+          <span>شرح بالعربي</span>
+        </label>
+        {ar ? <button type="button" className="chip" onClick={copyAr}>{copiedAr ? 'Copied' : 'Copy with Arabic'}</button> : null}
         <button type="button" className="chip" onClick={copy}>{copied ? 'Copied' : 'Copy config'}</button>
       </div>
       <pre className="code" aria-label={`Configuration for ${current.hostname}`}>
@@ -48,9 +66,11 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
           <div className="code-line" key={i}>
             <code>{l.cmd}</code>
             {showWhy && l.why ? <span className="why">! {l.why}</span> : null}
+            {ar && l.cmd.trim() ? <span className={explainAr(l.cmd).known ? 'why ar' : 'why ar unknown'} dir="rtl">{explainAr(l.cmd).text}</span> : null}
           </div>
         ))}
       </pre>
+      {ar ? <p className="note">الشرح العربي مبني على جدول أوامر ثابت (من غير AI) ومحتاج مراجعة أحمد. الأوامر الغريبة مكتوب عليها "لسه مفيش شرح".</p> : null}
       <p className="note">
         Generated configs are templates. Passwords are CHANGE_ME placeholders. In Packet Tracer, open the device, choose the CLI tab, press Enter,
         type enable, then configure terminal and paste. End devices are set from the IP plan tab.
