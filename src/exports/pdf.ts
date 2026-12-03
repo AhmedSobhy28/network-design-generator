@@ -26,9 +26,17 @@ let cursorY = 0;
  * one config per device, with page numbers and footer. Long lines are wrapped
  * so content never overflows the page.
  */
-export function exportPdf(bundle: ExportBundle): Blob {
+export function exportPdf(bundle: ExportBundle, drawing?: { dataUrl: string; width: number; height: number }): Blob {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   drawTitle(doc, bundle.design);
+  if (drawing && drawing.width > 0 && drawing.height > 0) {
+    const maxW = PAGE_WIDTH - MARGIN * 2;
+    const k = Math.min(maxW / drawing.width, 150 / drawing.height);
+    const w = drawing.width * k;
+    const h = drawing.height * k;
+    doc.addImage(drawing.dataUrl, 'PNG', MARGIN + (maxW - w) / 2, cursorY, w, h);
+    cursorY += h + 6;
+  }
 
   for (const spec of buildTables(bundle.design, bundle.cabling, bundle.matrix)) {
     drawTable(doc, spec);
