@@ -17,7 +17,8 @@ import {
 } from '@xyflow/react';
 import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MutableRefObject } from 'react';
 import type { ReactElement } from 'react';
 
 import { isEndDevice } from '../engine/catalog';
@@ -60,6 +61,27 @@ const nodeTypes = { device: DeviceNodeView };
  * Registers a PNG renderer for the WHOLE graph (not just what is on screen). It sizes the
  * image to the graph bounds, so a 48-device office exports at full detail instead of tiny specks.
  */
+/** Keeps the whole drawing in frame: refits when the frame changes size (rotate, resize, tabs) and offers a Fit button. */
+function FitKeeper({ fitRef }: { fitRef: MutableRefObject<(() => void) | null> }): null {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    const fit = (): void => { void fitView({ padding: 0.2, duration: 0 }); };
+    fitRef.current = fit;
+    const el = document.querySelector('[data-testid="topology-canvas"] .react-flow');
+    if (!el || typeof ResizeObserver === 'undefined') return () => { fitRef.current = null; };
+    let timer = 0;
+    let first = true;
+    const ro = new ResizeObserver(() => {
+      if (first) { first = false; return; }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(fit, 120);
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); window.clearTimeout(timer); fitRef.current = null; };
+  }, [fitView, fitRef]);
+  return null;
+}
+
 function FullGraphExporter(): null {
   const { getNodes } = useReactFlow();
   useEffect(() => {
@@ -211,6 +233,7 @@ export interface CanvasEdits {
 
 export function TopologyCanvas({ design, revealKey, edits }: { design: Design; revealKey: number; edits?: CanvasEdits }): ReactElement {
   const [note, setNote] = useState<{ kind: 'warn' | 'ok'; text: string } | null>(null);
+  const fitRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!note) return undefined;
     const t = window.setTimeout(() => setNote(null), 9000);
@@ -313,6 +336,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         <button type="button" className="chip" onClick={() => setSkipped(true)} disabled={!animate}>
           Skip
         </button>
+        <button type="button" className="chip" onClick={() => fitRef.current?.()} title="Fit the whole drawing in the frame">Fit</button>
         {edits ? <button type="button" className="chip" onClick={() => edits.onUndo()} disabled={!edits.canUndo} title="Ctrl+Z">Undo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onRedo()} disabled={!edits.canRedo} title="Ctrl+Shift+Z">Redo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onResetLayout()}>Reset layout</button> : null}
@@ -361,6 +385,7 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
         proOptions={{ hideAttribution: true }}
       >
         <FullGraphExporter />
+        <FitKeeper fitRef={fitRef} />
         <Background color="#1F2A44" gap={22} />
         <Controls showInteractive={false} position="top-right" orientation="horizontal" />
       </ReactFlow>
