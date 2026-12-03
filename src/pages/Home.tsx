@@ -62,6 +62,7 @@ export default function Home(): ReactElement {
   const [isSample, setIsSample] = useState(!RESTORED);
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const [revealKey, setRevealKey] = useState(0);
   const [tab, setTab] = useState<TabId>('topology');
   const [past, setPast] = useState<Snap[]>([]);
@@ -99,6 +100,15 @@ export default function Home(): ReactElement {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // On a phone the drawing starts far below the builder: after Draw (or opening a file) bring it into view.
+  useEffect(() => {
+    if (revealKey === 0 || !window.matchMedia('(max-width: 960px)').matches) return undefined;
+    const t = window.setTimeout(() => {
+      resultRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [revealKey]);
 
   useEffect(() => {
     if (!isSample) saveDesign({ project, drawn, dirty });
@@ -191,7 +201,7 @@ export default function Home(): ReactElement {
           {importError ? <div className="error" role="alert"><strong>Could not open the file.</strong> {importError}</div> : null}
         </aside>
 
-        <main className="panel result">
+        <main className="panel result" ref={resultRef}>
           {drawn === null ? (
             <div className="empty-state">
               <h2>Nothing drawn yet</h2>
