@@ -396,6 +396,24 @@ export const CATALOG: CatalogModel[] = [
     note: 'One FastEthernet0 port.',
   },
   {
+    id: '7960',
+    category: 'ipphone',
+    label: 'Cisco 7960 IP phone',
+    ptName: '7960',
+    ports: ['Port 0', 'PC Port'],
+    evidence: 'docs',
+    note: 'Cisco 7960 IP phone. Connect Port 0 to the switch; the PC Port can carry a PC through the phone, which this tool does not model (PCs connect straight to the switch here). Port names per the Packet Tracer MCP device catalog. A real office would also use a voice VLAN; this tool puts the phone in the LAN like any host.',
+  },
+  {
+    id: 'WiredEndDevice-PT',
+    category: 'other',
+    label: 'Generic wired end device',
+    ptName: 'WiredEndDevice-PT',
+    ports: ['FastEthernet0'],
+    evidence: 'docs',
+    note: 'A plain wired end device for things Packet Tracer does not have, such as a fingerprint attendance terminal (PT has no biometric device). Drag it in and rename it, e.g. FINGERPRINT-1. One FastEthernet0 port per the Packet Tracer MCP device catalog.',
+  },
+  {
     id: 'AccessPoint-PT',
     category: 'ap',
     label: 'Access Point',
@@ -451,7 +469,9 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   laptop: 'Laptop',
   server: 'Server',
   printer: 'Printer',
+  ipphone: 'IP phone',
   ap: 'Access point',
+  other: 'Other end device',
 };
 
 export const CATEGORIES: Category[] = [
@@ -463,7 +483,9 @@ export const CATEGORIES: Category[] = [
   'laptop',
   'server',
   'printer',
+  'ipphone',
   'ap',
+  'other',
 ];
 
 export function modelsFor(category: Category): CatalogModel[] {
