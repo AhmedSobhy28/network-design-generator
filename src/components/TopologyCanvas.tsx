@@ -9,6 +9,7 @@ import {
   ReactFlow,
   getNodesBounds,
   getViewportForBounds,
+  useNodesState,
   useReactFlow,
 } from '@xyflow/react';
 import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react';
@@ -16,6 +17,7 @@ import '@xyflow/react/dist/style.css';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { checkLink } from '../engine/manual';
 import type { Design } from '../types/project';
 import { setFullGraphExporter } from '../utils/canvasExport';
 import { buildGraph } from '../utils/layout';
@@ -35,14 +37,15 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
   const center = { top: ICON / 2, bottom: 'auto' as const, left: '50%', transform: 'translate(-50%, -50%)' };
   return (
     <div className="dev-node" title={`${d.label} - ${d.model}`}>
-      <Handle type="target" position={Position.Top} style={center} />
+      <Handle type="target" position={Position.Top} style={center} isConnectable={false} />
       <DeviceIcon kind={d.category} size={ICON} />
       <div className="dev-name">
         {d.label}
         {d.auto ? <span className="badge">auto</span> : null}
       </div>
       <div className="dev-model">{d.model}</div>
-      <Handle type="source" position={Position.Bottom} style={center} />
+      <Handle type="source" position={Position.Bottom} style={center} isConnectable={false} />
+      <Handle type="source" id="plug" position={Position.Bottom} className="plug" style={{ top: ICON + 2, left: '50%', bottom: 'auto', transform: 'translate(-50%, 0)' }} title="Drag from here onto another device to add a cable" />
     </div>
   );
 }
@@ -127,7 +130,20 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-export function TopologyCanvas({ design, revealKey }: { design: Design; revealKey: number }): ReactElement {
+export interface CanvasEdits {
+  onMove: (positions: Record<string, { x: number; y: number }>) => void;
+  onLink: (a: string, b: string) => void;
+  onUnlink: (pairs: { a: string; b: string }[]) => void;
+  onResetLayout: () => void;
+}
+
+export function TopologyCanvas({ design, revealKey, edits }: { design: Design; revealKey: number; edits?: CanvasEdits }): ReactElement {
+  const [note, setNote] = useState<{ kind: 'warn' | 'ok'; text: string } | null>(null);
+  useEffect(() => {
+    if (!note) return undefined;
+    const t = window.setTimeout(() => setNote(null), 9000);
+    return () => window.clearTimeout(t);
+  }, [note]);
   const flow = useMemo(() => {
     const g = buildGraph(design);
     const nodes: DeviceNode[] = g.nodes.map((n) => ({
@@ -143,6 +159,8 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         source: e.source,
         target: e.target,
         type: 'port',
+        deletable: e.manual === true,
+        selectable: e.manual === true,
         ariaLabel: `${e.source} to ${e.target}: ${e.label}, ${e.cable}`,
         data: { dashed: st.dash !== undefined, core: e.kind !== 'access' },
         style: { stroke: st.color, strokeWidth: st.width ?? 2, strokeDasharray: st.dash },
@@ -165,7 +183,7 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
   const [reduced] = useState(prefersReducedMotion);
   useEffect(() => {
     setSkipped(false);
-  }, [revealKey, design]);
+  }, [revealKey]);
 
   const animate = !skipped && !reduced;
   const nodeDelay = (rank: number): number => Math.min(rank * 140, 3500);
@@ -192,6 +210,27 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
     [flow, animate, replayNonce, revealKey],
   );
 
+  const [rfNodes, setRfNodes, onNodesChange] = useNodesState<DeviceNode>(animatedNodes);
+  useEffect(() => {
+    setRfNodes(animatedNodes);
+  }, [animatedNodes, setRfNodes]);
+
+  const onConnectEnd = (event: MouseEvent | TouchEvent, state: { fromNode?: { id: string } | null }): void => {
+    const from = state.fromNode?.id;
+    if (!from || !edits) return;
+    const pt = 'changedTouches' in event ? event.changedTouches[0] : event;
+    const el = document.elementsFromPoint(pt.clientX, pt.clientY).map((e) => e.closest('.react-flow__node')).find((e): e is Element => e !== null);
+    const to = el?.getAttribute('data-id');
+    if (!to) return;
+    const r = checkLink(design, from, to);
+    if (!r.ok) {
+      setNote({ kind: 'warn', text: `Wrong link, not made. ${r.reason}` });
+      return;
+    }
+    edits.onLink(from, to);
+    setNote({ kind: 'ok', text: `Cable added: ${from} ${r.portA} to ${to} ${r.portB} (${r.cable}).` });
+  };
+
   return (
     <div className="canvas-stack">
       <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology" style={flow.nodes.length > 24 ? { height: 'min(86vh, 900px)' } : undefined}>
@@ -202,17 +241,25 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         <button type="button" className="chip" onClick={() => setSkipped(true)} disabled={!animate}>
           Skip
         </button>
+        {edits ? <button type="button" className="chip" onClick={() => edits.onResetLayout()}>Reset layout</button> : null}
       </div>
       <ReactFlow
         key={`${flow.nodes.map((d) => d.id).join('|')}:${revealKey}:${replayNonce}:${animate ? 'anim' : 'still'}`}
-        nodes={animatedNodes}
+        nodes={rfNodes}
+        onNodesChange={onNodesChange}
+        onNodeDragStop={(_e, _n, dragged) => edits?.onMove(Object.fromEntries(dragged.map((d) => [d.id, { x: Math.round(d.position.x), y: Math.round(d.position.y) }])))}
+        onConnectEnd={onConnectEnd as never}
+        onEdgesDelete={(del) => {
+          const by = new Map(design.links.map((l) => [l.id, l]));
+          edits?.onUnlink(del.map((d) => by.get(d.id)).filter((l): l is NonNullable<typeof l> => !!l && l.manual === true).map((l) => ({ a: l.from.device, b: l.to.device })));
+        }}
         edges={animatedEdges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.2}
-        nodesConnectable={false}
+        nodesConnectable={Boolean(edits)}
         proOptions={{ hideAttribution: true }}
       >
         <FullGraphExporter />
@@ -220,6 +267,12 @@ export function TopologyCanvas({ design, revealKey }: { design: Design; revealKe
         <Controls showInteractive={false} />
       </ReactFlow>
       </div>
+      {note ? (
+        <div className={note.kind === 'warn' ? 'link-note warn' : 'link-note ok'} role={note.kind === 'warn' ? 'alert' : 'status'}>
+          {note.text} <button type="button" className="link-btn" onClick={() => setNote(null)}>Dismiss</button>
+        </div>
+      ) : null}
+      {edits ? <p className="hint canvas-hint">Drag a device to move it. Drag from the small dot under a device onto another device to add a cable. Click a cable you added and press Delete to remove it.</p> : null}
       <ul className="legend">
         <li><i style={{ background: '#C7D2E8' }} /> Copper Straight-Through</li>
         <li><i style={{ background: '#C7D2E8', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 3px, #0B1220 3px 6px)' }} /> Copper Cross-Over</li>
