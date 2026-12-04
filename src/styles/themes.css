@@ -141,6 +141,12 @@
 /* nothing else may animate or react while the circle grows: no second transition, no taps landing mid-reveal */
 html.theme-reveal, html.theme-reveal *:not(.theme-toggle):not(.theme-toggle *) { transition: none !important; }
 html.theme-reveal { pointer-events: none; }
+/* while a reveal runs the browser shows snapshots, not the live page, so the knob is pinned where it
+   was when the reveal started; it slides across once the reveal is over and the live page is back */
+html.theme-reveal .tt-pill-knob { transition: none !important; }
+html.theme-reveal[data-reveal='dark'] .tt-pill-knob { transform: none !important; }
+html.theme-reveal[data-reveal='light'] .tt-pill-knob { transform: translateX(28px) !important; }
+@media (max-width: 700px) { html.theme-reveal[data-reveal='light'] .tt-pill-knob { transform: translateX(32px) !important; } }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
 html.theme-reveal-close::view-transition-old(root) { z-index: 3; }
