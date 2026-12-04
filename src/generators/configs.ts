@@ -36,7 +36,6 @@ export function portRanges(ports: string[]): string[] {
 }
 
 function baseLines(add: Add, name: string, vty: string): void {
-  add('! WARNING: every CHANGE_ME below is a placeholder password. Replace it before you use this config.');
   add(`hostname ${name}`, 'Name the device so prompts and logs show which one you are on.');
   add('no ip domain-lookup', 'Stops the CLI freezing when a command is mistyped and read as a hostname.');
   add('enable secret CHANGE_ME', 'Encrypted privileged-mode password. Replace the placeholder.');
