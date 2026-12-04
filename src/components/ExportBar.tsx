@@ -114,7 +114,7 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
         className="download-select"
         alignRight
         disabled={busy !== null}
-        buttonText={busy ? 'Working...' : 'Download...'}
+        buttonText={busy ? 'Working...' : 'Download'}
         options={BUTTONS.map((b) => ({ value: b.kind, label: b.label, title: b.hint }))}
         onChange={pick}
       />
