@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { CATEGORIES, CATEGORY_LABELS, isGateway, modelsFor } from '../engine/catalog';
 import type { Category, DeviceInput, NetworkInput, Project } from '../types/project';
 import { Dropdown } from './Dropdown';
+import { Input } from './ui/input';
 import { EXAMPLES } from '../utils/examples';
 import { RULE_LINE } from '../utils/autonets';
 
@@ -73,7 +74,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
     <form className="builder panel" onSubmit={(e) => e.preventDefault()} aria-label="Network builder">
       <section className="step" aria-label="Step 1: name">
         <h3><span className="step-num">1</span> Name your project</h3>
-        <input className="name-input" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
+        <Input className="name-input h-9" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
       </section>
 
       <section className="step" aria-label="Networks">

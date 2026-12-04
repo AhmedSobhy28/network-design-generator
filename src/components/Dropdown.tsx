@@ -139,7 +139,7 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
         ref={btn}
         type="button"
         className={`dd-btn ${className ?? ''}`.trim()}
-        aria-label={label}
+        aria-label={text ? `${label}: ${text}` : label}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
