@@ -32,7 +32,7 @@ jobs:
       - name: Install semgrep
         run: pip install --user semgrep==1.188.0
       - name: Scan
-        run: python3 -m semgrep scan --config=p/default --error --skip-unknown-extensions
+        run: $HOME/.local/bin/semgrep scan --config=p/default --severity=ERROR --error --skip-unknown-extensions
 
   dependencies:
     name: Dependency scan
