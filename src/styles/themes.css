@@ -11,7 +11,7 @@
 
 /* =====================================================================
    DARK: SIGNAL  bold technical. Black, amber, mono-led, hard edges.
-   Built on shadcn/ui + Radix primitives; type from IBM Plex Sans + JetBrains Mono.
+   Built on shadcn/ui + Radix primitives; type is JetBrains Mono in both themes.
    ===================================================================== */
 [data-theme='dark'] {
   --bg: #07080a;
@@ -33,7 +33,7 @@
   --radius: 2px;
   --radius-lg: 3px;
   --font-head: 'JetBrains Mono Variable', ui-monospace, monospace;
-  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-body: 'JetBrains Mono Variable', ui-monospace, monospace;
   --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
   --cable-copper: #d9d6cc;
   --cable-serial: #ff5a52;
@@ -43,43 +43,20 @@
   --router: #ffb000; --switch: #5fd0ff; --server: #c8a6ff; --pc: #d9d6cc; --firewall: #ff5a52;
   color-scheme: dark;
 }
-[data-theme='dark'] body { font-size: 14px; }
-[data-theme='dark'] .shell { max-width: 1400px; }
-[data-theme='dark'] .top { border-bottom: 1px solid var(--border-strong); position: relative; padding-bottom: 14px; }
 [data-theme='dark'] .top::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 96px; height: 3px; background: var(--primary); }
-[data-theme='dark'] .brand h1 { font-family: var(--font-code); font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 [data-theme='dark'] .brand .dot { background: var(--primary); color: #0a0a0a; border: 0; border-radius: 2px; width: 28px; height: 28px; }
-[data-theme='dark'] .tagline { font-family: var(--font-code); font-size: 11.5px; border-left-color: var(--border-strong); }
 [data-theme='dark'] .panel, [data-theme='dark'] .stats, [data-theme='dark'] .table-wrap, [data-theme='dark'] .code, [data-theme='dark'] .item, [data-theme='dark'] .hw-card { border-color: var(--border-strong); border-radius: 2px; }
-[data-theme='dark'] .builder h2, [data-theme='dark'] .group-head h3, [data-theme='dark'] .hw-card h3, [data-theme='dark'] .sub { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11.5px; font-weight: 600; color: var(--muted); }
-[data-theme='dark'] .builder h2 { color: var(--text); font-size: 12.5px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-[data-theme='dark'] .label, [data-theme='dark'] .dept label { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
-[data-theme='dark'] .step h3 { font-family: var(--font-code); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
-[data-theme='dark'] .step-num { border-radius: 2px; background: var(--primary); color: #0a0a0a; border: 0; font-weight: 700; font-family: var(--font-code); }
 [data-theme='dark'] .stats { background: var(--surface); }
-[data-theme='dark'] .stats b { font-family: var(--font-code); font-size: 18px; font-weight: 600; color: var(--primary); }
-[data-theme='dark'] .stats span { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; font-size: 10px; }
-[data-theme='dark'] .tabs { border-bottom: 1px solid var(--border-strong); }
-[data-theme='dark'] .tabs-list { gap: 0; }
-[data-theme='dark'] .tab { font-family: var(--font-code); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; padding: 10px 14px; border-bottom: 0; border-right: 1px solid var(--border); margin: 0; }
-[data-theme='dark'] .tab[data-state='active'] { background: var(--primary); color: #0a0a0a; font-weight: 700; border-bottom: 0; }
 [data-theme='dark'] .tab:hover:not([data-state='active']) { background: var(--surface-2); }
 [data-theme='dark'] [data-slot='button'], [data-theme='dark'] .chip, [data-theme='dark'] .dd-btn, [data-theme='dark'] input, [data-theme='dark'] .icon-btn { border-radius: 2px; }
-[data-theme='dark'] [data-slot='button'] { font-family: var(--font-code); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
 [data-theme='dark'] [data-slot='button']:hover { filter: brightness(1.1); }
-[data-theme='dark'] .chip, [data-theme='dark'] .dd-btn { font-family: var(--font-code); font-size: 12px; }
 [data-theme='dark'] .chip.active { background: color-mix(in srgb, var(--primary) 16%, var(--surface-2)); border-color: var(--primary); color: var(--primary); }
-[data-theme='dark'] input { font-family: var(--font-code); font-size: 13px; }
 [data-theme='dark'] input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent); }
-[data-theme='dark'] th { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
-[data-theme='dark'] td { font-size: 12.5px; }
-[data-theme='dark'] .tag { border-radius: 2px; font-family: var(--font-code); text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; }
-[data-theme='dark'] .dev-name { font-family: var(--font-code); font-size: 11.5px; }
 [data-theme='dark'] .dirty { border-left-color: var(--primary); }
 
 /* =====================================================================
    LIGHT: STUDIO  light editorial. Warm paper, ink, one terracotta accent, serif voice.
-   Built on shadcn/ui + Radix; type from Fraunces + Instrument Sans.
+   Built on shadcn/ui + Radix; same type as Signal.
    ===================================================================== */
 [data-theme='light'] {
   --bg: #f3eee3;
@@ -100,8 +77,8 @@
   --radius-sm: 4px;
   --radius: 6px;
   --radius-lg: 8px;
-  --font-head: 'Fraunces Variable', Georgia, serif;
-  --font-body: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-head: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-body: 'JetBrains Mono Variable', ui-monospace, monospace;
   --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
   --cable-copper: #3a352c;
   --cable-serial: #c0302a;
@@ -111,19 +88,8 @@
   --router: #b53a12; --switch: #1f7aa8; --server: #6b4aa8; --pc: #8a6a1c; --firewall: #b3261e;
   color-scheme: light;
 }
-[data-theme='light'] body { font-size: 14.5px; line-height: 1.55; }
-[data-theme='light'] .shell { max-width: 1320px; padding-top: 28px; }
-[data-theme='light'] .top { border-bottom: 2px solid var(--text); padding-bottom: 16px; margin-bottom: 24px; align-items: baseline; gap: 18px; }
-[data-theme='light'] .brand h1 { font-size: 30px; font-weight: 500; letter-spacing: -0.025em; font-variation-settings: 'opsz' 96; line-height: 1; }
 [data-theme='light'] .brand .dot { background: var(--primary); color: #fff; border: 0; border-radius: 50%; width: 28px; height: 28px; }
-[data-theme='light'] .tagline { font-family: var(--font-head); font-style: italic; font-size: 15.5px; border-left: 0; padding-left: 0; color: var(--muted); }
 [data-theme='light'] .panel { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 3px 3px 0 var(--border); }
-[data-theme='light'] .builder h2, [data-theme='light'] .wizard h2 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 14px; }
-[data-theme='light'] .group-head h3, [data-theme='light'] .hw-card h3 { font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; font-weight: 600; color: var(--muted); }
-[data-theme='light'] .sub { font-family: var(--font-head); font-size: 18px; font-weight: 500; margin: 20px 0 10px; }
-[data-theme='light'] .label, [data-theme='light'] .dept label { font-size: 12px; color: var(--muted); }
-[data-theme='light'] .step h3 { font-family: var(--font-head); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
-[data-theme='light'] .step-num { background: var(--text); color: var(--bg); border: 0; font-family: var(--font-head); font-size: 12px; font-weight: 600; }
 [data-theme='light'] .hint, [data-theme='light'] .note { color: var(--muted); }
 [data-theme='light'] input, [data-theme='light'] .describe-text { background: #fffdf8; border-color: var(--border-strong); }
 [data-theme='light'] input:hover { border-color: var(--text); }
@@ -134,24 +100,16 @@
 [data-theme='light'] .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 [data-theme='light'] .item, [data-theme='light'] .panel-inset, [data-theme='light'] .hw-card { background: var(--surface-2); border-color: var(--border); }
 [data-theme='light'] .stats { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; }
-[data-theme='light'] .stats li { padding: 8px 22px; border-right-color: var(--border); }
-[data-theme='light'] .stats b { font-family: var(--font-head); font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
-[data-theme='light'] .stats span { text-transform: uppercase; letter-spacing: 0.1em; font-size: 10.5px; font-weight: 600; }
 [data-theme='light'] .tabs { border-bottom: 1px solid var(--border-strong); }
-[data-theme='light'] .tab { font-family: var(--font-head); font-size: 16px; font-weight: 500; padding: 8px 14px 9px; color: var(--muted); }
 [data-theme='light'] .tab:hover { color: var(--text); }
-[data-theme='light'] .tab[data-state='active'], [data-theme='light'] .tab.active { color: var(--text); border-bottom: 3px solid var(--primary); }
-[data-theme='light'] [data-slot='button'] { border-radius: 4px; font-weight: 600; font-size: 13.5px; }
 [data-theme='light'] [data-slot='button']:hover { filter: brightness(0.94); }
 [data-theme='light'] .table-wrap, [data-theme='light'] .code { background: var(--surface); border-color: var(--border-strong); border-radius: 6px; }
-[data-theme='light'] th { background: var(--surface-2); color: var(--text); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; font-size: 10.5px; }
 [data-theme='light'] th, [data-theme='light'] td { border-bottom-color: var(--border); }
 [data-theme='light'] tbody tr:hover { background: var(--surface-2); }
 [data-theme='light'] .tag { background: transparent; border-color: var(--border-strong); color: var(--muted); }
 [data-theme='light'] .code-line code { color: #2a251d; }
 [data-theme='light'] .dd-list { background: var(--surface); border-color: var(--text); box-shadow: 4px 4px 0 var(--border-strong); }
 [data-theme='light'] .dd-opt.active { background: var(--surface-3); }
-[data-theme='light'] .dev-name { font-family: var(--font-body); font-weight: 600; font-size: 12.5px; }
 [data-theme='light'] .react-flow__handle.plug { border-color: var(--surface); }
 [data-theme='light'] .link-note.warn, [data-theme='light'] .error { color: #6e1511; background: #f9e3df; }
 [data-theme='light'] .link-note.ok, [data-theme='light'] .why-result.ok { color: #0f4a2c; background: #dff0e5; }
@@ -163,10 +121,6 @@
 [data-theme='light'] .site-footer { border-top-color: var(--border-strong); }
 
 @media (max-width: 700px) {
-  [data-theme='light'] .stats li { padding: 6px 12px; }
-  [data-theme='light'] .stats b { font-size: 17px; }
-  [data-theme='light'] .brand h1 { font-size: 24px; }
-  [data-theme='light'] .tab { font-size: 15px; padding: 8px 8px 9px; }
 }
 
 .table-wrap.ip-plan > .sub, .table-wrap.ip-plan > div > .sub { padding-left: 12px; }
@@ -175,7 +129,6 @@
 /* theme toggle, both modes */
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; min-height: 32px; }
 .theme-toggle:hover { background: var(--surface-3); }
-[data-theme='dark'] .theme-toggle { font-family: var(--font-code); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; }
 [data-theme='light'] .theme-toggle { background: var(--surface); }
 @media (max-width: 700px) { .theme-toggle { min-height: 44px; } .top .tab-spacer { display: none; } }
 .dev-name, .dev-model { background: var(--surface); }
@@ -183,8 +136,15 @@
 /* circular reveal: the new theme grows from the toggle over the old one (View Transitions API).
    The default cross-fade is switched off; the clip-path animation is run from theme.ts. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-group(root), ::view-transition-image-pair(root) { animation: none; }
+::view-transition-new(root) { will-change: clip-path; }
+/* nothing else may animate or react while the circle grows: no second transition, no taps landing mid-reveal */
+html.theme-reveal, html.theme-reveal *:not(.theme-toggle):not(.theme-toggle *) { transition: none !important; }
+html.theme-reveal { pointer-events: none; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
+html.theme-reveal-close::view-transition-old(root) { z-index: 3; }
+html.theme-reveal-close::view-transition-new(root) { z-index: 1; }
 
 /* fallback (no View Transitions): colours, backgrounds, borders, SVG fills and strokes fade together.
    Only present for a moment while the toggle is used; never on page load and never with reduced motion. */
@@ -192,5 +152,60 @@ html.theme-fading, html.theme-fading *, html.theme-fading *::before, html.theme-
   transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease, fill 260ms ease, stroke 260ms ease, box-shadow 260ms ease, outline-color 260ms ease !important;
 }
 
-[data-theme='light'] td.mono, [data-theme='light'] td code, [data-theme='light'] .table-wrap .mono { font-size: 11.5px; }
-[data-theme='light'] .table-wrap td, [data-theme='light'] .table-wrap th { padding: 7px 8px; }
+
+/* ---- theme toggle: sliding pill ---- */
+.theme-toggle.tt-pill { text-transform: none; letter-spacing: 0; }
+.tt-pill { -webkit-tap-highlight-color: transparent; }
+.tt-pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+
+.tt-pill { position: relative; width: 62px; min-height: 34px; height: 34px; padding: 0; border-radius: 999px; justify-content: space-between; padding-inline: 9px; gap: 0; }
+.tt-pill svg { position: relative; z-index: 2; transition: color 220ms ease; }
+.tt-pill-knob { position: absolute; z-index: 1; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--primary); transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tt-pill[aria-pressed='true'] .tt-pill-knob { transform: translateX(28px); }
+.tt-pill .tt-pill-sun { color: var(--primary-ink); }
+.tt-pill .tt-pill-moon { color: var(--muted); }
+.tt-pill[aria-pressed='true'] .tt-pill-sun { color: var(--muted); }
+.tt-pill[aria-pressed='true'] .tt-pill-moon { color: var(--primary-ink); }
+@media (max-width: 700px) { .tt-pill { min-height: 44px; height: 44px; width: 76px; padding-inline: 11px; } .tt-pill-knob { top: 4px; left: 4px; width: 34px; height: 34px; } .tt-pill[aria-pressed='true'] .tt-pill-knob { transform: translateX(32px); } }
+
+/* ---- one font (JetBrains Mono) and one set of sizes and spacing for both themes ----
+   Only colours, borders and corner shapes differ between Signal and Studio, so nothing moves when the mode changes. */
+[data-theme] body { font-size: 13.5px; line-height: 1.55; }
+[data-theme] .shell { max-width: 1320px; padding-top: 28px; }
+[data-theme] .top { border-bottom: 2px solid var(--border-strong); padding-bottom: 16px; margin-bottom: 24px; align-items: center; gap: 18px; position: relative; }
+[data-theme='dark'] .top::after { bottom: -2px; height: 2px; }
+[data-theme] .brand h1 { font-family: var(--font-head); font-size: 17px; font-weight: 700; letter-spacing: 0; line-height: 1; text-transform: none; }
+[data-theme] .tagline { font-family: var(--font-body); font-style: normal; font-size: 12.5px; border-left: 0; padding-left: 0; color: var(--muted); }
+[data-theme] .builder h2, [data-theme] .wizard h2 { font-family: var(--font-head); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+[data-theme] .group-head h3, [data-theme] .hw-card h3 { font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; font-weight: 600; color: var(--muted); }
+[data-theme] .sub { font-family: var(--font-head); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); margin: 20px 0 10px; }
+[data-theme] .label, [data-theme] .dept label { font-family: var(--font-body); font-size: 11.5px; text-transform: none; letter-spacing: 0; color: var(--muted); }
+[data-theme] .step h3 { font-family: var(--font-head); font-size: 13.5px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+[data-theme] .step-num { font-family: var(--font-head); font-size: 12px; font-weight: 700; border: 0; }
+[data-theme='dark'] .step-num { background: var(--primary); color: var(--primary-ink); }
+[data-theme='light'] .step-num { background: var(--text); color: var(--bg); }
+[data-theme] .stats li { padding: 8px 22px; }
+[data-theme] .stats b { font-family: var(--font-head); font-size: 18px; font-weight: 700; letter-spacing: 0; line-height: 1.15; }
+[data-theme='dark'] .stats b { color: var(--primary); }
+[data-theme] .stats span { font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; font-size: 10.5px; font-weight: 600; }
+[data-theme] .tab { font-family: var(--font-head); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 10px 14px 9px; margin: 0; border-right: 0; border-bottom: 3px solid transparent; color: var(--muted); }
+[data-theme] .tab:hover { color: var(--text); }
+[data-theme] .tab[data-state='active'], [data-theme] .tab.active { color: var(--text); border-bottom-color: var(--primary); background: transparent; font-weight: 600; }
+[data-theme] [data-slot='button'] { font-family: var(--font-body); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+[data-theme='light'] [data-slot='button'] { border-radius: 4px; }
+[data-theme] .chip, [data-theme] .dd-btn { font-family: var(--font-body); font-size: 12px; }
+[data-theme] input, [data-theme] .describe-text { font-family: var(--font-body); font-size: 13px; }
+[data-theme] th { font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.07em; font-size: 10.5px; font-weight: 600; }
+[data-theme='light'] th { background: var(--surface-2); color: var(--text); }
+[data-theme] td { font-size: 12px; }
+[data-theme] .table-wrap td, [data-theme] .table-wrap th { padding: 7px 8px; }
+[data-theme] td.mono, [data-theme] td code, [data-theme] .table-wrap .mono { font-size: 11.5px; }
+[data-theme] .tag { font-family: var(--font-body); text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; }
+[data-theme] .dev-name { font-family: var(--font-body); font-weight: 600; font-size: 11.5px; }
+@media (max-width: 700px) {
+  [data-theme] .stats li { padding: 6px 12px; }
+  [data-theme] .stats b { font-size: 15px; }
+  [data-theme] .brand h1 { font-size: 15px; }
+  [data-theme] .tab { font-size: 11.5px; padding: 8px 8px 9px; }
+}
