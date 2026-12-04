@@ -1,3 +1,4 @@
+import { exportBackground } from '../lib/theme';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -105,7 +106,7 @@ function FullGraphExporter(): null {
         await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
         await new Promise((r) => window.setTimeout(r, 250));
         const opts = {
-          backgroundColor: '#070B14',
+          backgroundColor: exportBackground(),
           width: w,
           height: h,
           pixelRatio: Math.min(scale, w * h * scale * scale > 36_000_000 ? 1 : scale),
@@ -203,17 +204,17 @@ function PortEdge(props: EdgeProps): ReactElement {
 const edgeTypes = { port: PortEdge };
 
 const CABLE_STYLE: Record<string, { color: string; dash?: string; width?: number }> = {
-  Wireless: { color: '#7CF5C8', dash: '3 5', width: 1.6 },
+  Wireless: { color: 'var(--cable-wireless)', dash: '3 5', width: 1.6 },
   // Colors echo Packet Tracer's own cable icons: copper is dark there, so on this dark
   // canvas copper is light; serial is red and console is light blue, as in PT.
-  'Copper Straight-Through': { color: '#C7D2E8', width: 2 },
-  'Copper Cross-Over': { color: '#C7D2E8', dash: '8 6', width: 2.5 },
-  'Serial DCE': { color: '#F43F5E', width: 2.5 },
-  Console: { color: '#7DD3FC', dash: '2 4', width: 2 },
+  'Copper Straight-Through': { color: 'var(--cable-copper)', width: 2 },
+  'Copper Cross-Over': { color: 'var(--cable-copper)', dash: '8 6', width: 2.5 },
+  'Serial DCE': { color: 'var(--cable-serial)', width: 2.5 },
+  Console: { color: 'var(--cable-console)', dash: '2 4', width: 2 },
 };
 
 /** Green end triangles, as PT shows a link once it is up. */
-const LINK_UP = '#3DDC74';
+const LINK_UP = '#22B565';
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -391,15 +392,15 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
       >
         <FullGraphExporter />
         <FitKeeper fitRef={fitRef} />
-        <Background color="#1F2A44" gap={22} />
+        <Background color="var(--grid)" gap={22} />
       </ReactFlow>
       </div>
       {edits ? <p className="hint canvas-hint">Drag a device to move it. Drag from the small dot under a device onto another device to add a cable. Click a cable you added and press Delete to remove it.</p> : null}
       <ul className="legend">
-        <li><i style={{ background: '#C7D2E8' }} /> Copper Straight-Through</li>
-        <li><i style={{ background: '#C7D2E8', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 3px, #0B1220 3px 6px)' }} /> Copper Cross-Over</li>
-        <li><i style={{ background: '#F43F5E' }} /> Serial DCE</li>
-        <li><i style={{ background: '#7DD3FC' }} /> Console</li>
+        <li><i style={{ background: 'var(--cable-copper)' }} /> Copper Straight-Through</li>
+        <li><i style={{ background: 'var(--cable-copper)', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 3px, var(--surface) 3px 6px)' }} /> Copper Cross-Over</li>
+        <li><i style={{ background: 'var(--cable-serial)' }} /> Serial DCE</li>
+        <li><i style={{ background: 'var(--cable-console)' }} /> Console</li>
         <li><i style={{ background: LINK_UP, clipPath: 'polygon(50% 0, 100% 100%, 0 100%)', borderRadius: 0 }} /> link up (after you paste the configs)</li>
         <li className="mono">ports for every cable are in the Cables tab</li>
       </ul>
