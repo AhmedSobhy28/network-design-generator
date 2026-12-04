@@ -1,0 +1,190 @@
+/* Two themes: dark (Signal) and light (Studio), switched with data-theme on <html>.
+   Unlayered on purpose: it must beat both app.css (components layer) and Tailwind utilities. */
+
+:root {
+  --cable-copper: #c7d2e8;
+  --cable-serial: #f43f5e;
+  --cable-console: #7dd3fc;
+  --cable-wireless: #7cf5c8;
+  --grid: #1f2a44;
+}
+
+/* =====================================================================
+   DARK: SIGNAL  bold technical. Black, amber, mono-led, hard edges.
+   Built on shadcn/ui + Radix primitives; type from IBM Plex Sans + JetBrains Mono.
+   ===================================================================== */
+[data-theme='dark'] {
+  --bg: #07080a;
+  --surface: #0d0f11;
+  --surface-2: #131619;
+  --surface-3: #1a1e22;
+  --border: #25292d;
+  --border-strong: #3b4147;
+  --text: #ece9e1;
+  --muted: #a1a39e;
+  --primary: #ffb000;
+  --primary-ink: #0a0a0a;
+  --signal: #ffb000;
+  --accent: #ffb000;
+  --ok: #46d28a;
+  --warn: #ffb000;
+  --danger: #ff5a52;
+  --radius-sm: 2px;
+  --radius: 2px;
+  --radius-lg: 3px;
+  --font-head: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --cable-copper: #d9d6cc;
+  --cable-serial: #ff5a52;
+  --cable-console: #5fd0ff;
+  --cable-wireless: #46d28a;
+  --grid: #1c2024;
+  --router: #ffb000; --switch: #5fd0ff; --server: #c8a6ff; --pc: #d9d6cc; --firewall: #ff5a52;
+  color-scheme: dark;
+}
+[data-theme='dark'] body { font-size: 14px; }
+[data-theme='dark'] .shell { max-width: 1400px; }
+[data-theme='dark'] .top { border-bottom: 1px solid var(--border-strong); position: relative; padding-bottom: 14px; }
+[data-theme='dark'] .top::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 96px; height: 3px; background: var(--primary); }
+[data-theme='dark'] .brand h1 { font-family: var(--font-code); font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+[data-theme='dark'] .brand .dot { background: var(--primary); color: #0a0a0a; border: 0; border-radius: 2px; width: 28px; height: 28px; }
+[data-theme='dark'] .tagline { font-family: var(--font-code); font-size: 11.5px; border-left-color: var(--border-strong); }
+[data-theme='dark'] .panel, [data-theme='dark'] .stats, [data-theme='dark'] .table-wrap, [data-theme='dark'] .code, [data-theme='dark'] .item, [data-theme='dark'] .hw-card { border-color: var(--border-strong); border-radius: 2px; }
+[data-theme='dark'] .builder h2, [data-theme='dark'] .group-head h3, [data-theme='dark'] .hw-card h3, [data-theme='dark'] .sub { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+[data-theme='dark'] .builder h2 { color: var(--text); font-size: 12.5px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+[data-theme='dark'] .label, [data-theme='dark'] .dept label { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
+[data-theme='dark'] .step h3 { font-family: var(--font-code); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+[data-theme='dark'] .step-num { border-radius: 2px; background: var(--primary); color: #0a0a0a; border: 0; font-weight: 700; font-family: var(--font-code); }
+[data-theme='dark'] .stats { background: var(--surface); }
+[data-theme='dark'] .stats b { font-family: var(--font-code); font-size: 18px; font-weight: 600; color: var(--primary); }
+[data-theme='dark'] .stats span { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.1em; font-size: 10px; }
+[data-theme='dark'] .tabs { border-bottom: 1px solid var(--border-strong); }
+[data-theme='dark'] .tabs-list { gap: 0; }
+[data-theme='dark'] .tab { font-family: var(--font-code); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; padding: 10px 14px; border-bottom: 0; border-right: 1px solid var(--border); margin: 0; }
+[data-theme='dark'] .tab[data-state='active'] { background: var(--primary); color: #0a0a0a; font-weight: 700; border-bottom: 0; }
+[data-theme='dark'] .tab:hover:not([data-state='active']) { background: var(--surface-2); }
+[data-theme='dark'] [data-slot='button'], [data-theme='dark'] .chip, [data-theme='dark'] .dd-btn, [data-theme='dark'] input, [data-theme='dark'] .icon-btn { border-radius: 2px; }
+[data-theme='dark'] [data-slot='button'] { font-family: var(--font-code); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
+[data-theme='dark'] [data-slot='button']:hover { filter: brightness(1.1); }
+[data-theme='dark'] .chip, [data-theme='dark'] .dd-btn { font-family: var(--font-code); font-size: 12px; }
+[data-theme='dark'] .chip.active { background: color-mix(in srgb, var(--primary) 16%, var(--surface-2)); border-color: var(--primary); color: var(--primary); }
+[data-theme='dark'] input { font-family: var(--font-code); font-size: 13px; }
+[data-theme='dark'] input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent); }
+[data-theme='dark'] th { font-family: var(--font-code); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
+[data-theme='dark'] td { font-size: 12.5px; }
+[data-theme='dark'] .tag { border-radius: 2px; font-family: var(--font-code); text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; }
+[data-theme='dark'] .dev-name { font-family: var(--font-code); font-size: 11.5px; }
+[data-theme='dark'] .dirty { border-left-color: var(--primary); }
+
+/* =====================================================================
+   LIGHT: STUDIO  light editorial. Warm paper, ink, one terracotta accent, serif voice.
+   Built on shadcn/ui + Radix; type from Fraunces + Instrument Sans.
+   ===================================================================== */
+[data-theme='light'] {
+  --bg: #f3eee3;
+  --surface: #fbf8f1;
+  --surface-2: #f1ebdd;
+  --surface-3: #e6dfcd;
+  --border: #d8cfba;
+  --border-strong: #a99e85;
+  --text: #1c1915;
+  --muted: #655e50;
+  --primary: #b53a12;
+  --primary-ink: #ffffff;
+  --signal: #b53a12;
+  --accent: #b53a12;
+  --ok: #1d7448;
+  --warn: #8f5a08;
+  --danger: #b3261e;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --font-head: 'Fraunces Variable', Georgia, serif;
+  --font-body: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --cable-copper: #3a352c;
+  --cable-serial: #c0302a;
+  --cable-console: #1f7aa8;
+  --cable-wireless: #1d7448;
+  --grid: #d9d0bb;
+  --router: #b53a12; --switch: #1f7aa8; --server: #6b4aa8; --pc: #8a6a1c; --firewall: #b3261e;
+  color-scheme: light;
+}
+[data-theme='light'] body { font-size: 14.5px; line-height: 1.55; }
+[data-theme='light'] .shell { max-width: 1320px; padding-top: 28px; }
+[data-theme='light'] .top { border-bottom: 2px solid var(--text); padding-bottom: 16px; margin-bottom: 24px; align-items: baseline; gap: 18px; }
+[data-theme='light'] .brand h1 { font-size: 30px; font-weight: 500; letter-spacing: -0.025em; font-variation-settings: 'opsz' 96; line-height: 1; }
+[data-theme='light'] .brand .dot { background: var(--primary); color: #fff; border: 0; border-radius: 50%; width: 28px; height: 28px; }
+[data-theme='light'] .tagline { font-family: var(--font-head); font-style: italic; font-size: 15.5px; border-left: 0; padding-left: 0; color: var(--muted); }
+[data-theme='light'] .panel { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 3px 3px 0 var(--border); }
+[data-theme='light'] .builder h2, [data-theme='light'] .wizard h2 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin-bottom: 14px; }
+[data-theme='light'] .group-head h3, [data-theme='light'] .hw-card h3 { font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; font-weight: 600; color: var(--muted); }
+[data-theme='light'] .sub { font-family: var(--font-head); font-size: 18px; font-weight: 500; margin: 20px 0 10px; }
+[data-theme='light'] .label, [data-theme='light'] .dept label { font-size: 12px; color: var(--muted); }
+[data-theme='light'] .step h3 { font-family: var(--font-head); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+[data-theme='light'] .step-num { background: var(--text); color: var(--bg); border: 0; font-family: var(--font-head); font-size: 12px; font-weight: 600; }
+[data-theme='light'] .hint, [data-theme='light'] .note { color: var(--muted); }
+[data-theme='light'] input, [data-theme='light'] .describe-text { background: #fffdf8; border-color: var(--border-strong); }
+[data-theme='light'] input:hover { border-color: var(--text); }
+[data-theme='light'] input:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+[data-theme='light'] .builder input:not([type='checkbox']), [data-theme='light'] .builder .dd-btn { background: #fffdf8; }
+[data-theme='light'] .chip, [data-theme='light'] .dd-btn, [data-theme='light'] .icon-btn { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+[data-theme='light'] .chip:hover, [data-theme='light'] .dd-btn:hover:not(:disabled), [data-theme='light'] .icon-btn:hover { background: var(--surface-2); border-color: var(--text); }
+[data-theme='light'] .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+[data-theme='light'] .item, [data-theme='light'] .panel-inset, [data-theme='light'] .hw-card { background: var(--surface-2); border-color: var(--border); }
+[data-theme='light'] .stats { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; }
+[data-theme='light'] .stats li { padding: 8px 22px; border-right-color: var(--border); }
+[data-theme='light'] .stats b { font-family: var(--font-head); font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+[data-theme='light'] .stats span { text-transform: uppercase; letter-spacing: 0.1em; font-size: 10.5px; font-weight: 600; }
+[data-theme='light'] .tabs { border-bottom: 1px solid var(--border-strong); }
+[data-theme='light'] .tab { font-family: var(--font-head); font-size: 16px; font-weight: 500; padding: 8px 14px 9px; color: var(--muted); }
+[data-theme='light'] .tab:hover { color: var(--text); }
+[data-theme='light'] .tab[data-state='active'], [data-theme='light'] .tab.active { color: var(--text); border-bottom: 3px solid var(--primary); }
+[data-theme='light'] [data-slot='button'] { border-radius: 4px; font-weight: 600; font-size: 13.5px; }
+[data-theme='light'] [data-slot='button']:hover { filter: brightness(0.94); }
+[data-theme='light'] .table-wrap, [data-theme='light'] .code { background: var(--surface); border-color: var(--border-strong); border-radius: 6px; }
+[data-theme='light'] th { background: var(--surface-2); color: var(--text); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; font-size: 10.5px; }
+[data-theme='light'] th, [data-theme='light'] td { border-bottom-color: var(--border); }
+[data-theme='light'] tbody tr:hover { background: var(--surface-2); }
+[data-theme='light'] .tag { background: transparent; border-color: var(--border-strong); color: var(--muted); }
+[data-theme='light'] .code-line code { color: #2a251d; }
+[data-theme='light'] .dd-list { background: var(--surface); border-color: var(--text); box-shadow: 4px 4px 0 var(--border-strong); }
+[data-theme='light'] .dd-opt.active { background: var(--surface-3); }
+[data-theme='light'] .dev-name { font-family: var(--font-body); font-weight: 600; font-size: 12.5px; }
+[data-theme='light'] .react-flow__handle.plug { border-color: var(--surface); }
+[data-theme='light'] .link-note.warn, [data-theme='light'] .error { color: #6e1511; background: #f9e3df; }
+[data-theme='light'] .link-note.ok, [data-theme='light'] .why-result.ok { color: #0f4a2c; background: #dff0e5; }
+[data-theme='light'] .link-note.float.warn { background: #f9e3df; }
+[data-theme='light'] .link-note.float.ok { background: #dff0e5; }
+[data-theme='light'] .link-note.float { box-shadow: 0 8px 24px rgba(40, 30, 10, 0.2); }
+[data-theme='light'] .dirty, [data-theme='light'] .warn-banner { background: #f6ecd2; color: var(--text); }
+[data-theme='light'] .empty-state { border-color: var(--border-strong); }
+[data-theme='light'] .site-footer { border-top-color: var(--border-strong); }
+
+@media (max-width: 700px) {
+  [data-theme='light'] .stats li { padding: 6px 12px; }
+  [data-theme='light'] .stats b { font-size: 17px; }
+  [data-theme='light'] .brand h1 { font-size: 24px; }
+  [data-theme='light'] .tab { font-size: 15px; padding: 8px 8px 9px; }
+}
+
+.table-wrap.ip-plan > .sub, .table-wrap.ip-plan > div > .sub { padding-left: 12px; }
+.table-wrap.ip-plan > .sub { padding-top: 12px; }
+
+/* theme toggle, both modes */
+.theme-toggle { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; min-height: 32px; }
+.theme-toggle:hover { background: var(--surface-3); }
+[data-theme='dark'] .theme-toggle { font-family: var(--font-code); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+[data-theme='light'] .theme-toggle { background: var(--surface); }
+@media (max-width: 700px) { .theme-toggle { min-height: 44px; } .top .tab-spacer { display: none; } }
+.dev-name, .dev-model { background: var(--surface); }
+
+/* smooth switch between modes: colours, backgrounds, borders, SVG fills and strokes fade together.
+   Only present for a moment while the toggle is used; never on page load and never with reduced motion. */
+html.theme-fading, html.theme-fading *, html.theme-fading *::before, html.theme-fading *::after {
+  transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease, fill 260ms ease, stroke 260ms ease, box-shadow 260ms ease, outline-color 260ms ease !important;
+}
+
+[data-theme='light'] td.mono, [data-theme='light'] td code, [data-theme='light'] .table-wrap .mono { font-size: 11.5px; }
+[data-theme='light'] .table-wrap td, [data-theme='light'] .table-wrap th { padding: 7px 8px; }

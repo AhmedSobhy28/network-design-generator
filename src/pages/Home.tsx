@@ -4,6 +4,7 @@ import { moveDevice } from '../utils/move';
 import { autoNetworks } from '../utils/autonets';
 import type { ReactElement } from 'react';
 
+import { ThemeToggle } from '../components/ThemeToggle';
 import { Dropdown } from '../components/Dropdown';
 import { ExportBar } from '../components/ExportBar';
 import { CablingTab } from '../components/tabs/CablingTab';
@@ -188,10 +189,13 @@ export default function Home(): ReactElement {
           <h1>Network Design Generator</h1>
         </div>
         <p className="tagline">Name it, add your devices, press Draw. Cables, IPs and settings come with it.</p>
+        <span className="tab-spacer" />
+        <ThemeToggle />
       </header>
 
       <div className="layout">
         <aside>
+          <h2 className="sr-only">Describe your network</h2>
           <Builder value={project} onChange={edit} rowErrors={drawn ? result.rowErrors : undefined} />
           <Button type="button" className="h-10 w-full text-[13.5px]" onClick={draw} disabled={project.devices.length === 0}>
             Draw my network
@@ -205,6 +209,7 @@ export default function Home(): ReactElement {
         </aside>
 
         <main className="panel result" ref={resultRef}>
+          <h2 className="sr-only">Your design</h2>
           {drawn === null ? (
             <div className="empty-state">
               <h2>Nothing drawn yet</h2>

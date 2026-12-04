@@ -1,3 +1,4 @@
+import { exportBackground } from '../lib/theme';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -66,7 +67,7 @@ export function ExportBar({ result, showTopology }: ExportBarProps): ReactElemen
             cv.height = dh;
             const ctx = cv.getContext('2d');
             if (!ctx) throw new Error('canvas');
-            ctx.fillStyle = '#070B14';
+            ctx.fillStyle = exportBackground();
             ctx.fillRect(0, 0, dw, dh);
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(bmp, 0, 0, dw, dh);
