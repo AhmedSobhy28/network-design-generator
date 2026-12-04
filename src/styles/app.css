@@ -276,7 +276,7 @@ aside > [data-slot='button'] { margin-top: 10px; }
   .dd-opt { padding: 12px 10px; font-size: 15px; }
   .dd-list { max-width: calc(100vw - 16px); }
   .react-flow__handle.plug { width: 18px; height: 18px; }
-  .export-bar { width: 100%; }
+  .export-bar { width: auto; margin-left: auto; }
   /* tap targets of at least 44px */
   [data-slot='button'], .canvas-actions .chip { min-height: 44px; }
   .chip, .zoom-group .chip { min-width: 44px; }

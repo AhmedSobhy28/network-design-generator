@@ -27,10 +27,10 @@ const TABS = [
   { id: 'topology', label: 'Drawing' },
   { id: 'cabling', label: 'Cables' },
   { id: 'ip', label: 'IP addresses' },
+  { id: 'configs', label: 'Configs' },
 ] as const;
 
 const MORE_TABS = [
-  { id: 'configs', label: 'Configs' },
   { id: 'matrix', label: 'Ping tests' },
   { id: 'hardware', label: 'Devices to buy' },
 ] as const;
