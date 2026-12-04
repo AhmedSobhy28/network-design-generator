@@ -160,6 +160,9 @@ html.theme-fading, html.theme-fading *, html.theme-fading *::before, html.theme-
 }
 
 
+/* fallback fade: the knob keeps its own slide (the blanket rule above would otherwise snap it) */
+html.theme-fading .tt-pill-knob { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease !important; }
+
 /* ---- theme toggle: sliding pill ---- */
 .theme-toggle.tt-pill { text-transform: none; letter-spacing: 0; }
 .tt-pill { -webkit-tap-highlight-color: transparent; }
