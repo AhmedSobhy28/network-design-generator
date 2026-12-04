@@ -65,7 +65,7 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
       <pre className="code" aria-label={`Configuration for ${current.hostname}`}>
         {current.lines.map((l, i) => (
           <div className="code-line" key={i}>
-            <code>{l.cmd}</code>
+            <code tabIndex={0}>{l.cmd}</code>
             {showWhy && l.why ? <span className="why">! {l.why}</span> : null}
             {ar && l.cmd.trim() ? <span className={explainAr(l.cmd).known ? 'why ar' : 'why ar unknown'} dir="rtl">{explainAr(l.cmd).text}</span> : null}
           </div>
