@@ -1,23 +1,77 @@
+/* Design tokens + Tailwind. app.css keeps the layout and is imported into the
+   components layer so Tailwind utilities (used by the shadcn/ui components)
+   can override it where they meet. */
+@import 'tailwindcss';
+@import './app.css' layer(components);
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface-2);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-ink);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--surface-3);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--signal);
+  --color-signal: var(--signal);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-code);
+}
+
 :root {
-  --bg: #070b14;
-  --surface: #0e1524;
-  --surface-2: #141d31;
-  --border: #1f2a44;
-  --text: #e6edf7;
-  --muted: #a3b0cb;
-  --primary: #22d3ee;
-  --accent: #8b5cf6;
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --danger: #f43f5e;
-  --router: #38bdf8;
-  --switch: #2dd4bf;
-  --server: #a78bfa;
-  --pc: #fb923c;
-  --firewall: #ff6b8b;
-  --font-head: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+  /* surfaces */
+  --bg: #0c0d10;
+  --surface: #121317;
+  --surface-2: #17191e;
+  --surface-3: #1c1f25;
+  --border: #24272e;
+  --border-strong: #33373f;
+
+  /* text */
+  --text: #eceef1;
+  --muted: #9aa1ab;
+
+  /* actions and states */
+  --primary: #f0f1f3;
+  --primary-ink: #101114;
+  --signal: #6e9bff;
+  --accent: #6e9bff;
+  --ok: #4ec9a5;
+  --warn: #e0ab5c;
+  --danger: #f2616c;
+
+  /* device colours in the drawing */
+  --router: #7fb3ff;
+  --switch: #6fd3c0;
+  --server: #b49cf5;
+  --pc: #f0a86b;
+  --firewall: #f27a92;
+
+  /* shape */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  /* type */
+  --font-head: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --font-code: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 }
 
 * {
@@ -35,24 +89,29 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 14px;
-  background-image:
-    radial-gradient(circle at 55% 35%, rgba(34, 211, 238, 0.1), transparent 55%),
-    radial-gradient(#1f2a44 1px, transparent 1px);
-  background-size: auto, 22px 22px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
 h2,
 h3 {
   font-family: var(--font-head);
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.011em;
   margin: 0;
 }
 
 code,
 .mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
