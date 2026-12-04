@@ -180,7 +180,13 @@
 @media (max-width: 700px) { .theme-toggle { min-height: 44px; } .top .tab-spacer { display: none; } }
 .dev-name, .dev-model { background: var(--surface); }
 
-/* smooth switch between modes: colours, backgrounds, borders, SVG fills and strokes fade together.
+/* circular reveal: the new theme grows from the toggle over the old one (View Transitions API).
+   The default cross-fade is switched off; the clip-path animation is run from theme.ts. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+/* fallback (no View Transitions): colours, backgrounds, borders, SVG fills and strokes fade together.
    Only present for a moment while the toggle is used; never on page load and never with reduced motion. */
 html.theme-fading, html.theme-fading *, html.theme-fading *::before, html.theme-fading *::after {
   transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease, fill 260ms ease, stroke 260ms ease, box-shadow 260ms ease, outline-color 260ms ease !important;
