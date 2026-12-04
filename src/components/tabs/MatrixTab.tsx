@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { Badge } from '../ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import type { MatrixRow } from '../../generators/matrix';
 
 export function MatrixTab({ rows }: { rows: MatrixRow[] }): ReactElement {
@@ -16,22 +18,22 @@ export function MatrixTab({ rows }: { rows: MatrixRow[] }): ReactElement {
         ))}
         <span className="count">{shown.length} of {rows.length} pairs</span>
       </div>
-      <table>
-        <thead>
-          <tr><th>From</th><th>To</th><th>Result</th><th>Why</th><th>Type in the PC's Command Prompt</th></tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Result</TableHead><TableHead>Why</TableHead><TableHead>Type in the PC&apos;s Command Prompt</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
           {shown.map((r, i) => (
-            <tr key={i}>
-              <td>{r.from} <span className="dim">({r.fromNetwork})</span></td>
-              <td>{r.to} <span className="dim">({r.toNetwork})</span></td>
-              <td><span className={r.allowed ? 'tag ok' : 'tag bad'}>{r.allowed ? 'allowed' : 'denied'}</span></td>
-              <td>{r.reason}</td>
-              <td className="mono">{r.pingCommand}</td>
-            </tr>
+            <TableRow key={i}>
+              <TableCell>{r.from} <span className="dim">({r.fromNetwork})</span></TableCell>
+              <TableCell>{r.to} <span className="dim">({r.toNetwork})</span></TableCell>
+              <TableCell><Badge variant={r.allowed ? 'ok' : 'bad'}>{r.allowed ? 'allowed' : 'denied'}</Badge></TableCell>
+              <TableCell>{r.reason}</TableCell>
+              <TableCell className="mono">{r.pingCommand}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       <p className="note">
         This is a prediction from the generated design (gateways, WAN links, static routes and isolation lists), not
         a simulation. The first ping may time out while ARP completes. Run it twice before judging.
