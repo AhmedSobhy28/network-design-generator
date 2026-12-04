@@ -27,10 +27,7 @@ let revealTimer: number | undefined;
 function endReveal(root: HTMLElement): void {
   revealInFlight = false;
   window.clearTimeout(revealTimer);
-  root.classList.remove('theme-reveal', 'theme-reveal-close');
-  // the knob is pinned while the reveal runs; release it a frame later so its transition is back in
-  // force before the position changes, otherwise it snaps instead of sliding
-  requestAnimationFrame(() => requestAnimationFrame(() => { delete root.dataset.reveal; }));
+  root.classList.remove('theme-reveal', 'theme-reveal-close', 'theme-switching');
 }
 
 function store(t: Theme): void {
@@ -72,8 +69,7 @@ export function applyTheme(t: Theme, remember = false, origin?: { x: number; y: 
   if (!animate) { change(); return; }
   const doc = document as VTDocument;
   if (typeof doc.startViewTransition === 'function') {
-    root.classList.add('theme-reveal');
-    root.dataset.reveal = t;
+    root.classList.add('theme-reveal', 'theme-switching');
     revealInFlight = true;
     revealTimer = window.setTimeout(() => endReveal(root), DURATION + 800);
     const vt = doc.startViewTransition(change);
