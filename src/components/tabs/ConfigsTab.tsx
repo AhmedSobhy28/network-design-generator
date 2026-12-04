@@ -71,7 +71,7 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
           </div>
         ))}
       </pre>
-      {ar ? <p className="note">الشرح العربي مبني على جدول أوامر ثابت (من غير AI) ومحتاج مراجعة أحمد. الأوامر الغريبة مكتوب عليها "لسه مفيش شرح".</p> : null}
+      {ar ? <p className="note" dir="rtl">الشرح العربي مبني على جدول أوامر ثابت (من غير AI) ومحتاج مراجعة أحمد. الأوامر الغريبة مكتوب عليها "لسه مفيش شرح".</p> : null}
       <p className="note">
         Generated configs are templates. Passwords are CHANGE_ME placeholders. In Packet Tracer, open the device, choose the CLI tab, press Enter,
         type enable, then configure terminal and paste. End devices are set from the IP plan tab.
