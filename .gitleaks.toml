@@ -1,0 +1,9 @@
+# Extends the default gitleaks rules and silences the known false positives here.
+# public/pkt/index.json holds Packet Tracer device metadata: "serialKey" there is a
+# field name for device serial numbers, not a credential.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Packet Tracer device data, not secrets"
+paths = ['''public/pkt/.*\.json$''']
