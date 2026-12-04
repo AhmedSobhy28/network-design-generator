@@ -200,6 +200,7 @@ export default function Home(): ReactElement {
           <Button type="button" className="h-10 w-full text-[13.5px]" onClick={draw} disabled={project.devices.length === 0}>
             Draw my network
           </Button>
+          {project.devices.length === 0 ? <p className="hint" role="status">Add at least one device to draw a network.</p> : null}
           <div className="open-row">
             <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
             <Button type="button" variant="outline" className="h-11 sm:h-8" onClick={() => fileRef.current?.click()} title="Open a design you saved with Download, JSON">Open saved design (JSON)</Button>
