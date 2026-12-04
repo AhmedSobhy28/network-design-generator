@@ -19,6 +19,19 @@ export function currentTheme(): Theme {
 }
 
 let fadeTimer: number | undefined;
+// A reveal owns the page for about a second. A tap that lands inside it is dropped: starting a second
+// view transition on top of a running one leaves the page with no reveal at all and the class state wrong.
+let revealInFlight = false;
+let revealTimer: number | undefined;
+
+function endReveal(root: HTMLElement): void {
+  revealInFlight = false;
+  window.clearTimeout(revealTimer);
+  root.classList.remove('theme-reveal', 'theme-reveal-close');
+  // the knob is pinned while the reveal runs; release it a frame later so its transition is back in
+  // force before the position changes, otherwise it snaps instead of sliding
+  requestAnimationFrame(() => requestAnimationFrame(() => { delete root.dataset.reveal; }));
+}
 
 function store(t: Theme): void {
   try { window.localStorage.setItem(KEY, t); } catch { /* private mode: the choice just is not kept */ }
@@ -30,8 +43,16 @@ const EASE_OUT = 'cubic-bezier(0.6, 0.02, 0.25, 1)';
 const EASE_IN = 'cubic-bezier(0.75, 0, 0.4, 0.98)';
 const DURATION = 1000;
 
+function viewportSize(): { w: number; h: number } {
+  // The circle has to cover the page snapshot, which is the layout viewport. On a phone the address
+  // bar makes window.innerHeight shorter than that, so take the larger of the two.
+  const d = document.documentElement;
+  return { w: Math.max(window.innerWidth, d.clientWidth), h: Math.max(window.innerHeight, d.clientHeight) };
+}
+
 function farthestCorner(x: number, y: number): number {
-  return Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))) + 2;
+  const { w, h } = viewportSize();
+  return Math.ceil(Math.hypot(Math.max(x, w - x), Math.max(y, h - y))) + 2;
 }
 
 /**
@@ -42,6 +63,7 @@ function farthestCorner(x: number, y: number): number {
  */
 export function applyTheme(t: Theme, remember = false, origin?: { x: number; y: number }, update?: () => void): void {
   const root = document.documentElement;
+  if (revealInFlight) return;
   // `update` lets the caller change its own state in the same step, so the new picture is complete when it is captured.
   const change = (): void => { root.dataset.theme = t; update?.(); };
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -50,11 +72,19 @@ export function applyTheme(t: Theme, remember = false, origin?: { x: number; y: 
   if (!animate) { change(); return; }
   const doc = document as VTDocument;
   if (typeof doc.startViewTransition === 'function') {
-    const x = origin?.x ?? window.innerWidth / 2;
-    const y = origin?.y ?? 0;
     root.classList.add('theme-reveal');
+    root.dataset.reveal = t;
+    revealInFlight = true;
+    revealTimer = window.setTimeout(() => endReveal(root), DURATION + 800);
     const vt = doc.startViewTransition(change);
     vt.ready.then(() => {
+      // Measure the button here rather than at the tap: this is the layout the snapshot is drawn in,
+      // and a phone can move the page between the tap and the first frame (address bar, reflow).
+      const pill = document.querySelector('.tt-pill')?.getBoundingClientRect();
+      const x = origin?.x ?? window.innerWidth / 2;
+      const y = pill ? pill.top + pill.height / 2 : origin?.y ?? 0;
+      // the knob's place once the switch is done: the close animation aims there
+      const closeX = pill ? pill.left + pill.height / 2 : x;
       if (t === 'dark') {
         root.animate(
           { clipPath: [`circle(14px at ${x}px ${y}px)`, `circle(${farthestCorner(x, y)}px at ${x}px ${y}px)`] },
@@ -62,17 +92,13 @@ export function applyTheme(t: Theme, remember = false, origin?: { x: number; y: 
         );
       } else {
         root.classList.add('theme-reveal-close');
-        // aim at where the knob ends up in the light layout (the header can be taller there), not where it was tapped
-        const pill = document.querySelector('.tt-pill')?.getBoundingClientRect();
-        const fx = pill ? pill.left + pill.height / 2 : x;
-        const fy = pill ? pill.top + pill.height / 2 : y;
         root.animate(
-          { clipPath: [`circle(${farthestCorner(fx, fy)}px at ${fx}px ${fy}px)`, `circle(0px at ${fx}px ${fy}px)`] },
+          { clipPath: [`circle(${farthestCorner(closeX, y)}px at ${closeX}px ${y}px)`, `circle(0px at ${closeX}px ${y}px)`] },
           { duration: DURATION, easing: EASE_IN, fill: 'both', pseudoElement: '::view-transition-old(root)' },
         );
       }
     }).catch(() => { /* transition skipped: the theme is already switched */ });
-    vt.finished.finally(() => root.classList.remove('theme-reveal', 'theme-reveal-close'));
+    vt.finished.finally(() => endReveal(root));
     return;
   }
   root.classList.add('theme-fading');
