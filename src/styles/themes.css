@@ -141,12 +141,13 @@
 /* nothing else may animate or react while the circle grows: no second transition, no taps landing mid-reveal */
 html.theme-reveal, html.theme-reveal *:not(.theme-toggle):not(.theme-toggle *) { transition: none !important; }
 html.theme-reveal { pointer-events: none; }
-/* while a reveal runs the browser shows snapshots, not the live page, so the knob is pinned where it
-   was when the reveal started; it slides across once the reveal is over and the live page is back */
-html.theme-reveal .tt-pill-knob { transition: none !important; }
-html.theme-reveal[data-reveal='dark'] .tt-pill-knob { transform: none !important; }
-html.theme-reveal[data-reveal='light'] .tt-pill-knob { transform: translateX(28px) !important; }
-@media (max-width: 700px) { html.theme-reveal[data-reveal='light'] .tt-pill-knob { transform: translateX(32px) !important; } }
+/* the knob is its own snapshot group, so its move from sun to moon is a real animated old-to-new
+   transition running with the circle, not a jump hidden inside the page snapshot */
+.tt-pill-knob { view-transition-name: theme-knob; }
+::view-transition-group(theme-knob) { z-index: 4; animation-duration: 1000ms; animation-timing-function: cubic-bezier(0.6, 0.02, 0.25, 1); }
+/* the live knob takes its new place at once so the new snapshot holds it there; the group animation is
+   what the eye follows across the reveal */
+html.theme-switching .tt-pill-knob { transition: none !important; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
 html.theme-reveal-close::view-transition-old(root) { z-index: 3; }
