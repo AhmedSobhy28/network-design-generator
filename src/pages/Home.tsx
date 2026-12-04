@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Network } from 'lucide-react';
 import { moveDevice } from '../utils/move';
 import { autoNetworks } from '../utils/autonets';
 import type { ReactElement } from 'react';
@@ -15,6 +16,8 @@ import type { CanvasEdits } from '../components/TopologyCanvas';
 const TopologyCanvas = lazy(() => import('../components/TopologyCanvas').then((m) => ({ default: m.TopologyCanvas })));
 import { PingWhy } from '../components/PingWhy';
 import { Builder } from '../components/Builder';
+import { Button } from '../components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { useDesign } from '../hooks/useDesign';
 import type { Project } from '../types/project';
 import { loadDesign, projectFromJson, saveDesign } from '../utils/persist';
@@ -181,7 +184,7 @@ export default function Home(): ReactElement {
     <div className="shell">
       <header className="top">
         <div className="brand">
-          <span className="dot" />
+          <span className="dot" aria-hidden="true"><Network size={14} strokeWidth={1.75} /></span>
           <h1>Network Design Generator</h1>
         </div>
         <p className="tagline">Name it, add your devices, press Draw. Cables, IPs and settings come with it.</p>
@@ -190,12 +193,12 @@ export default function Home(): ReactElement {
       <div className="layout">
         <aside>
           <Builder value={project} onChange={edit} rowErrors={drawn ? result.rowErrors : undefined} />
-          <button type="button" className="draw-btn" onClick={draw} disabled={project.devices.length === 0}>
+          <Button type="button" className="h-10 w-full text-[13.5px]" onClick={draw} disabled={project.devices.length === 0}>
             Draw my network
-          </button>
+          </Button>
           <div className="open-row">
             <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
-            <button type="button" className="chip" onClick={() => fileRef.current?.click()} title="Open a design you saved with Download, JSON">Open saved design (JSON)</button>
+            <Button type="button" variant="outline" className="h-11 sm:h-8" onClick={() => fileRef.current?.click()} title="Open a design you saved with Download, JSON">Open saved design (JSON)</Button>
             <span className="hint">Your work is also kept in this browser automatically.</span>
           </div>
           {importError ? <div className="error" role="alert"><strong>Could not open the file.</strong> {importError}</div> : null}
@@ -220,7 +223,7 @@ export default function Home(): ReactElement {
             <>
               {dirty ? (
                 <div className="dirty" role="status">
-                  You changed something. <button type="button" className="chip" onClick={draw}>Draw again</button> to update the design.
+                  You changed something. <Button type="button" variant="outline" size="sm" onClick={draw}>Draw again</Button> to update the design.
                 </div>
               ) : null}
               {isSample ? <div className="dirty" role="status">This is a sample. Change the devices on the left, then press Draw my network to make your own.</div> : null}
@@ -229,42 +232,48 @@ export default function Home(): ReactElement {
                 <li><b>{result.design.devices.length}</b><span>devices</span></li>
                 <li><b>{result.design.links.length}</b><span>cables</span></li>
               </ul>
-              <div className="tabs" role="tablist">
-                {TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    role="tab"
-                    aria-selected={tab === t.id}
-                    className={tab === t.id ? 'tab active' : 'tab'}
-                    onClick={() => setTab(t.id)}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-                <Dropdown
-                  label="More tabs"
-                  className={MORE_TABS.some((t) => t.id === tab) ? 'tab more active' : 'tab more'}
-                  buttonText={MORE_TABS.find((t) => t.id === tab)?.label ?? 'More…'}
-                  value={MORE_TABS.some((t) => t.id === tab) ? tab : undefined}
-                  options={MORE_TABS.map((t) => ({ value: t.id, label: t.label }))}
-                  onChange={(v) => setTab(v as TabId)}
-                />
-                <span className="tab-spacer" />
-                <ExportBar result={result} showTopology={() => setTab('topology')} />
-              </div>
-              <section className="tabpanel" key={tab}>
-                {tab === 'topology' && (
+              <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
+                <div className="tabs">
+                  <TabsList className="tabs-list">
+                    {TABS.map((t) => (
+                      <TabsTrigger key={t.id} value={t.id} className="tab">
+                        {t.label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                  <Dropdown
+                    label="More tabs"
+                    className={MORE_TABS.some((t) => t.id === tab) ? 'tab more active' : 'tab more'}
+                    buttonText={MORE_TABS.find((t) => t.id === tab)?.label ?? 'More…'}
+                    value={MORE_TABS.some((t) => t.id === tab) ? tab : undefined}
+                    options={MORE_TABS.map((t) => ({ value: t.id, label: t.label }))}
+                    onChange={(v) => setTab(v as TabId)}
+                  />
+                  <span className="tab-spacer" />
+                  <ExportBar result={result} showTopology={() => setTab('topology')} />
+                </div>
+                <TabsContent value="topology" className="tabpanel">
                   <Suspense fallback={<div className="canvas panel" aria-busy="true" />}>
                     <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} />
                   </Suspense>
-                )}
-                {tab === 'topology' && <PingWhy design={result.design} matrix={result.matrix} />}
-                {tab === 'ip' && <IpPlanTab design={result.design} />}
-                {tab === 'configs' && <ConfigsTab configs={result.configs} />}
-                {tab === 'matrix' && <MatrixTab rows={result.matrix} />}
-                {tab === 'cabling' && <CablingTab rows={result.cabling} />}
-                {tab === 'hardware' && <HardwareTab design={result.design} />}
-              </section>
+                  <PingWhy design={result.design} matrix={result.matrix} />
+                </TabsContent>
+                <TabsContent value="ip" className="tabpanel">
+                  <IpPlanTab design={result.design} />
+                </TabsContent>
+                <TabsContent value="configs" className="tabpanel">
+                  <ConfigsTab configs={result.configs} />
+                </TabsContent>
+                <TabsContent value="matrix" className="tabpanel">
+                  <MatrixTab rows={result.matrix} />
+                </TabsContent>
+                <TabsContent value="cabling" className="tabpanel">
+                  <CablingTab rows={result.cabling} />
+                </TabsContent>
+                <TabsContent value="hardware" className="tabpanel">
+                  <HardwareTab design={result.design} />
+                </TabsContent>
+              </Tabs>
               {autoNotes.length > 0 ? <ul className="messages">{autoNotes.map((n, i) => <li key={i} className="info">{n}</li>)}</ul> : null}
               <ul className="messages">
                 {result.design.messages.map((m, i) => (
