@@ -100,16 +100,36 @@ html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
 .trace-banner .trace-path { font-family: var(--font-code); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; }
 .trace-banner.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .trace-banner.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 12%, transparent); }
-.react-flow__edge.ndg-trace-dim { filter: opacity(0.16); }
-.react-flow__node.ndg-trace-dim { filter: opacity(0.4); }
-@keyframes trace-layer-in { from { opacity: 0; } to { opacity: 1; } }
-.trace-layer { animation: trace-layer-in 0.2s ease both; }
+.react-flow__edge.ndg-trace-dim { filter: none; }
+.react-flow__node.ndg-trace-dim { filter: none; }
+/* The cables keep their own look: the travelling arrow is what carries the colour. */
+.trace-layer { display: none; }
 .trace-halo { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.22; }
 .trace-line { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 
-.trace-runner { animation-name: trace-run; animation-timing-function: linear; animation-fill-mode: forwards; offset-rotate: auto; filter: drop-shadow(0 0 10px currentColor); }
+.trace-runner { animation-name: trace-run; animation-timing-function: linear; animation-fill-mode: forwards; offset-rotate: auto; filter: drop-shadow(0 0 8px currentColor); }
+.trace-runner.bad { animation-name: trace-run-stop, trace-shift; }
+@keyframes trace-run-stop { from { offset-distance: 0%; } to { offset-distance: 93%; } }
+@keyframes trace-shift { from { color: var(--danger); } to { color: var(--danger); } }
 @keyframes trace-run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+/* One shape: a wide dart with a concave base, the arrow of a modern icon set. */
+.trace-runner .arrow-shape { display: inline; }
 .dev-node { position: relative; }
+/* The device lights up like an LED behind it while the packet is inside, then fades back. */
+.dev-glow { position: absolute; top: 50%; left: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--ok) 58%, transparent) 0%, color-mix(in srgb, var(--ok) 30%, transparent) 44%, transparent 72%); filter: blur(7px); opacity: 0; animation: dev-glow-pulse 1.15s ease-out both; }
+.dev-glow.bad { background: radial-gradient(circle, color-mix(in srgb, var(--danger) 62%, transparent) 0%, color-mix(in srgb, var(--danger) 32%, transparent) 44%, transparent 72%); }
+.dev-glow.stay { animation: dev-glow-stay 1.15s ease-out both; }
+@keyframes dev-glow-pulse {
+  0% { opacity: 0; transform: scale(0.8); }
+  18% { opacity: 0.95; transform: scale(1); }
+  60% { opacity: 0.75; }
+  100% { opacity: 0; transform: scale(1.06); }
+}
+@keyframes dev-glow-stay {
+  0% { opacity: 0; transform: scale(0.8); }
+  18% { opacity: 0.95; transform: scale(1); }
+  100% { opacity: 0.9; transform: scale(1.02); }
+}
 .trace-ring { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 76px; height: 76px; border-radius: 50%; pointer-events: none; border: 2px solid; }
 .trace-ring.ok { border-color: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 16%, transparent), 0 0 22px color-mix(in srgb, var(--ok) 45%, transparent); }
 .trace-ring.bad { border-color: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent), 0 0 22px color-mix(in srgb, var(--danger) 45%, transparent); }
@@ -118,7 +138,7 @@ html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
 .trace-ring { animation: trace-ring-in 0.26s ease both; }
 @keyframes trace-stop-in { from { opacity: 0; } to { opacity: 1; } }
 .trace-stop { animation: trace-stop-in 0.26s ease both; }
-.trace-stop { position: absolute; top: -12px; left: calc(50% + 30px); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; line-height: 1; background: var(--danger); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent); }
+.trace-stop { position: absolute; top: 4px; left: calc(50% + 34px); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; line-height: 1; background: var(--danger); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent); }
 @media (prefers-reduced-motion: reduce) {
   .trace-runner { display: none; }
   .trace-layer { animation: none !important; opacity: 1 !important; }

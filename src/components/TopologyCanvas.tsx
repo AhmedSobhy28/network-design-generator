@@ -48,6 +48,8 @@ export interface TraceRunner {
   d: string;
   ms: number;
   bad: boolean;
+  /** Where on the route the packet turns red, as a fraction of the run (1 when it never turns). */
+  shiftFrac?: number;
   /** Bumped to restart the run. */
   runKey: number;
 }
@@ -66,7 +68,7 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
     <div className="dev-node" title={`${d.label} - ${d.model}`}>
       <Handle type="target" position={Position.Top} style={center} isConnectable={false} />
       <DeviceIcon kind={d.category} size={ICON} />
-      {tr ? <span className={`trace-ring ${tr.bad ? 'bad' : 'ok'}`} style={{ animationDelay: `${(data.traceDelay as number | undefined) ?? 0}ms` }} aria-hidden="true" /> : null}
+      {tr ? <span className={`dev-glow ${stop ? 'bad stay' : 'ok'}`} style={{ animationDelay: `${(data.traceDelay as number | undefined) ?? 0}ms` }} aria-hidden="true" /> : null}
       {tr && stop ? <span className="trace-stop" style={{ animationDelay: `${(data.traceDelay as number | undefined) ?? 0}ms` }} aria-hidden="true">✕</span> : null}
       <div className="dev-name">
         {d.label}
@@ -172,16 +174,31 @@ function TraceOverlay({ path, trace }: { path: string; trace: TraceMark }): Reac
  * of the route draws it, because the path below is the whole route joined into one line.
  */
 function TraceArrow({ runner }: { runner: TraceRunner }): ReactElement {
-  const color = runner.bad ? 'var(--danger)' : 'var(--ok)';
+  // The arrow carries the colour: green while the packet is getting through, and on a failing
+  // route it turns red the moment it reaches the device where it dies, then stays red.
+  const shift = Math.round((runner.shiftFrac ?? 1) * runner.ms);
   return (
     <g
       key={runner.runKey}
-      className="trace-runner"
-      style={{ color, offsetPath: `path("${runner.d}")`, animationDuration: `${runner.ms}ms` }}
+      className={`trace-runner${runner.bad ? ' bad' : ''}`}
+      style={{
+        color: 'var(--ok)',
+        offsetPath: `path("${runner.d}")`,
+        animationDuration: `${runner.ms}ms`,
+        animationDelay: runner.bad ? `0ms, ${shift}ms` : undefined,
+      } as React.CSSProperties}
       pointerEvents="none"
     >
-      <circle r="15" fill={color} opacity="0.22" />
-      <path d="M -13 -19 L 33 0 L -13 19 Z" fill={color} stroke={color} strokeWidth="2" strokeLinejoin="round" />
+      <g className="arrow-shape arrow-head">
+        <path
+          d="M 19 0 L -12 -14 Q -4 0 -12 14 Z"
+          fill="currentColor"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </g>
     </g>
   );
 }
@@ -494,7 +511,15 @@ export function TopologyCanvas({
         const mark: TraceMark | undefined = onRoute ? { state: 'past', bad: marks!.bad, delay } : undefined;
         const first = onRoute && trace ? trace.trace.steps[1]?.edgeId === e.id : false;
         const runner: TraceRunner | undefined =
-          first && route && !reduced ? { d: route.d, ms: route.ms, bad: marks!.bad, runKey: (trace!.key * 1000) + walkNonce } : undefined;
+          first && route && !reduced
+            ? {
+                d: route.d,
+                ms: route.ms,
+                bad: marks!.bad,
+                shiftFrac: marks!.bad && marks!.stop ? (route.at.find((x) => x.id === marks!.stop)?.frac ?? 1) : 1,
+                runKey: (trace!.key * 1000) + walkNonce,
+              }
+            : undefined;
         const cls = [
           animate ? `ndg-edge-reveal ${(e.data as { dashed?: boolean } | undefined)?.dashed ? 'edge-fade' : 'edge-draw'}` : '',
           mark ? `ndg-trace-edge ${mark.bad ? 'bad' : 'ok'}` : '',
