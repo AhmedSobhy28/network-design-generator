@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Network } from 'lucide-react';
 import { moveDevice } from '../utils/move';
 import { autoNetworks } from '../utils/autonets';
@@ -19,6 +19,8 @@ import { PingWhy } from '../components/PingWhy';
 import { Builder } from '../components/Builder';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { traceLabel } from '../generators/trace';
+import type { CanvasTrace, PingTrace } from '../generators/trace';
 import { useDesign } from '../hooks/useDesign';
 import type { Project } from '../types/project';
 import { loadDesign, projectFromJson, saveDesign } from '../utils/persist';
@@ -72,6 +74,24 @@ export default function Home(): ReactElement {
   const [past, setPast] = useState<Snap[]>([]);
   const [future, setFuture] = useState<Snap[]>([]);
   const result = useDesign(drawn ?? NOTHING);
+  // The ping route the drawing is walking: set from the "Why will it ping?" panel, cleared by the canvas.
+  const [trace, setTrace] = useState<CanvasTrace | null>(null);
+  const onTrace = useCallback((next: PingTrace | null) => {
+    setTrace((prev) => {
+      if (!next) return prev === null ? prev : null;
+      const same =
+        prev !== null &&
+        prev.trace.from === next.from &&
+        prev.trace.to === next.to &&
+        prev.trace.ok === next.ok &&
+        prev.trace.reason === next.reason &&
+        traceLabel(prev.trace) === traceLabel(next);
+      // Same route as the one on screen: keep it (and its animation) untouched.
+      return same ? prev : { key: (prev?.key ?? 0) + 1, trace: next };
+    });
+  }, []);
+  // Same route, walked again from the start.
+  const replayTrace = useCallback(() => setTrace((prev) => (prev ? { key: prev.key + 1, trace: prev.trace } : prev)), []);
 
   const remember = (): void => {
     setPast((h) => [...h.slice(-49), { project, drawn }]);
@@ -260,9 +280,9 @@ export default function Home(): ReactElement {
                 </div>
                 <TabsContent value="topology" className="tabpanel">
                   <Suspense fallback={<div className="canvas panel" aria-busy="true" />}>
-                    <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} />
+                    <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} trace={trace} onClearTrace={() => onTrace(null)} />
                   </Suspense>
-                  <PingWhy design={result.design} matrix={result.matrix} />
+                  <PingWhy design={result.design} matrix={result.matrix} onTrace={onTrace} onReplay={replayTrace} />
                 </TabsContent>
                 <TabsContent value="ip" className="tabpanel">
                   <IpPlanTab design={result.design} />

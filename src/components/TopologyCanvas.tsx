@@ -23,6 +23,8 @@ import type { ReactElement } from 'react';
 
 import { isEndDevice } from '../engine/catalog';
 import { checkLink } from '../engine/manual';
+import { traceLabel } from '../generators/trace';
+import type { CanvasTrace } from '../generators/trace';
 import type { Design } from '../types/project';
 import { setFullGraphExporter } from '../utils/canvasExport';
 import { buildGraph } from '../utils/layout';
@@ -32,11 +34,20 @@ import { DeviceIcon } from './icons/DeviceIcons';
 type DeviceNodeData = { node: GraphNode } & Record<string, unknown>;
 type DeviceNode = Node<DeviceNodeData, 'device'>;
 
+/** Where one cable sits in the traced route: still to come, travelling now, or already crossed. */
+export interface TraceMark {
+  state: 'wait' | 'now' | 'past';
+  /** The whole route failed, so every cable on it is drawn red. */
+  bad: boolean;
+}
+
 /** PT-style node: just the device icon with the name and model printed underneath, no box. */
 const ICON = 64;
 
 function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
   const d = data.node;
+  const tr = data.trace as TraceMark | undefined;
+  const stop = data.traceStop === true;
   // Both handles sit at the icon's center; the edge trims itself back to the icon edge, so a
   // link always touches the icon exactly, whichever device is the edge's source.
   const center = { top: ICON / 2, bottom: 'auto' as const, left: '50%', transform: 'translate(-50%, -50%)' };
@@ -44,6 +55,8 @@ function DeviceNodeView({ data }: NodeProps<DeviceNode>): ReactElement {
     <div className="dev-node" title={`${d.label} - ${d.model}`}>
       <Handle type="target" position={Position.Top} style={center} isConnectable={false} />
       <DeviceIcon kind={d.category} size={ICON} />
+      {tr && tr.state !== 'wait' ? <span className={`trace-ring ${tr.bad ? 'bad' : 'ok'} ${tr.state}`} aria-hidden="true" /> : null}
+      {tr && tr.state !== 'wait' && stop ? <span className="trace-stop" aria-hidden="true">✕</span> : null}
       <div className="dev-name">
         {d.label}
         {d.auto ? <span className="badge">auto</span> : null}
@@ -128,15 +141,39 @@ function FullGraphExporter(): null {
 }
 
 /**
+ * The travelling packet: a green (or red) line over the cable, an arrow that runs along it while
+ * the packet crosses, and a soft halo so the route stands out from the rest of the drawing.
+ */
+function TraceOverlay({ path, trace }: { path: string; trace: TraceMark }): ReactElement | null {
+  if (trace.state === 'wait') return null;
+  const color = trace.bad ? 'var(--danger)' : 'var(--ok)';
+  return (
+    <g className="trace-layer" pointerEvents="none">
+      <path d={path} className="trace-halo" style={{ stroke: color }} />
+      <path d={path} className={trace.state === 'now' ? 'trace-line now' : 'trace-line'} style={{ stroke: color }} />
+      {trace.state === 'now' ? (
+        <g className="trace-arrow" style={{ color, offsetPath: `path("${path}")` }}>
+          <path d="M -3 -8 L 13 0 L -3 8 Z" fill={color} />
+        </g>
+      ) : null}
+    </g>
+  );
+}
+
+/**
  * Straight PT-style link. Handles sit at each icon's center, so the line is clipped back by
  * the icon radius at both ends: the cable and its green link-up triangle stop right at the
  * icon edge - touching the device, never floating and never crossing it.
  */
 const ICON_R = 30;
 
+/** How long the packet takes to cross one cable in the traced route. */
+const HOP_MS = 700;
+
 function PortEdge(props: EdgeProps): ReactElement {
   const { sourceX, sourceY, targetX, targetY, style, markerEnd, markerStart, id } = props;
   const { zoom } = useViewport();
+  const trace = (props.data as { trace?: TraceMark } | undefined)?.trace;
   const dx = targetX - sourceX;
   const dy = targetY - sourceY;
   const len = Math.hypot(dx, dy);
@@ -160,6 +197,7 @@ function PortEdge(props: EdgeProps): ReactElement {
     return (
       <>
         <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />
+        {trace ? <TraceOverlay path={path} trace={trace} /> : null}
         {eshow ? (
           <EdgeLabelRenderer>
             <span className={zoom < 0.45 ? 'port-label lowzoom' : 'port-label'} style={{ transform: `translate(-50%, -50%) translate(${up.x}px, ${up.y}px)` }}>{downward ? first : second}</span>
@@ -191,6 +229,7 @@ function PortEdge(props: EdgeProps): ReactElement {
   return (
     <>
       <BaseEdge id={id} path={path} style={style} markerEnd={markerEnd} markerStart={markerStart} />
+      {trace ? <TraceOverlay path={path} trace={trace} /> : null}
       {show ? (
         <EdgeLabelRenderer>
           <span className={zoom < 0.45 ? 'port-label lowzoom' : 'port-label'} style={{ transform: `translate(-50%, -50%) translate(${a.x}px, ${a.y}px)` }}>{ports[0]}</span>
@@ -233,7 +272,20 @@ export interface CanvasEdits {
   onResetLayout: () => void;
 }
 
-export function TopologyCanvas({ design, revealKey, edits }: { design: Design; revealKey: number; edits?: CanvasEdits }): ReactElement {
+export function TopologyCanvas({
+  design,
+  revealKey,
+  edits,
+  trace,
+  onClearTrace,
+}: {
+  design: Design;
+  revealKey: number;
+  edits?: CanvasEdits;
+  /** A ping route to walk across the drawing, hop by hop. */
+  trace?: CanvasTrace | null;
+  onClearTrace?: () => void;
+}): ReactElement {
   const [note, setNote] = useState<{ kind: 'warn' | 'ok'; text: string } | null>(null);
   const fitRef = useRef<ViewActions | null>(null);
   useEffect(() => {
@@ -286,25 +338,89 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
   const nodeDelay = (rank: number): number => Math.min(rank * 140, 3500);
   const edgeDelay = (rank: number): number => Math.min(flow.nodes.length * 140 + rank * 170, 3500 + 5000);
 
+  // The traced route: one cable is crossed per HOP_MS, so the arrows follow each other along it.
+  const hops = trace ? trace.trace.steps.slice(1) : [];
+  const totalHops = hops.length;
+  const [walked, setWalked] = useState(0);
+  const [walkNonce, setWalkNonce] = useState(0);
+  useEffect(() => {
+    if (!trace) {
+      setWalked(0);
+      return undefined;
+    }
+    if (reduced || totalHops === 0) {
+      setWalked(totalHops);
+      return undefined;
+    }
+    setWalked(0);
+    let n = 0;
+    const id = window.setInterval(() => {
+      n += 1;
+      setWalked(n);
+      if (n >= totalHops) window.clearInterval(id);
+    }, HOP_MS);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trace, walkNonce, reduced, totalHops]);
+
+  /** Which cables and devices the route uses, and in what order. */
+  const marks = useMemo(() => {
+    if (!trace) return null;
+    const edges = new Map<string, { index: number; bad: boolean }>();
+    trace.trace.steps.forEach((s, i) => {
+      if (i > 0 && s.edgeId) edges.set(s.edgeId, { index: i - 1, bad: !trace.trace.ok });
+    });
+    const nodes = new Map<string, number>();
+    trace.trace.steps.forEach((s, i) => nodes.set(s.device, i - 1));
+    return { edges, nodes, bad: !trace.trace.ok, stop: trace.trace.stopAt };
+  }, [trace]);
+
   const animatedNodes: DeviceNode[] = useMemo(
     () =>
-      flow.nodes.map((n, i) => ({
-        ...n,
-        className: animate ? 'ndg-node-reveal' : undefined,
-        style: animate ? { animationDelay: `${nodeDelay(flow.nodeRank.indexOf(i))}ms` } : undefined,
-      })),
+      flow.nodes.map((n, i) => {
+        const at = marks?.nodes.get(n.id);
+        const onRoute = at !== undefined;
+        const state: TraceMark['state'] = !onRoute ? 'wait' : at < walked ? 'past' : at === walked ? 'now' : 'wait';
+        const mark: TraceMark | undefined = onRoute ? { state, bad: marks!.bad } : undefined;
+        const cls = [
+          animate ? 'ndg-node-reveal' : '',
+          onRoute ? `ndg-trace-node ${marks!.bad ? 'bad' : 'ok'}` : '',
+          marks && !onRoute ? 'ndg-trace-dim' : '',
+        ].filter(Boolean).join(' ');
+        return {
+          ...n,
+          data: { ...n.data, trace: mark, traceStop: marks?.bad === true && marks.stop === n.id },
+          className: cls || undefined,
+          style: animate ? { animationDelay: `${nodeDelay(flow.nodeRank.indexOf(i))}ms` } : undefined,
+        };
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flow, animate, replayNonce, revealKey],
+    [flow, animate, replayNonce, revealKey, marks, walked],
   );
   const animatedEdges: Edge[] = useMemo(
     () =>
-      flow.edges.map((e, i) => ({
-        ...e,
-        className: animate ? (`ndg-edge-reveal ${(e.data as { dashed?: boolean } | undefined)?.dashed ? 'edge-fade' : 'edge-draw'}`) : undefined,
-        style: { ...e.style, ...(animate ? { animationDelay: `${edgeDelay(flow.edgeRank.indexOf(i))}ms` } : null) },
-      })),
+      flow.edges.map((e, i) => {
+        const m = marks?.edges.get(e.id);
+        const state: TraceMark['state'] | undefined = m ? (m.index < walked ? 'past' : m.index === walked ? 'now' : 'wait') : undefined;
+        const mark: TraceMark | undefined = m && state ? { state, bad: m.bad } : undefined;
+        const cls = [
+          animate ? `ndg-edge-reveal ${(e.data as { dashed?: boolean } | undefined)?.dashed ? 'edge-fade' : 'edge-draw'}` : '',
+          mark ? `ndg-trace-edge ${mark.bad ? 'bad' : 'ok'}` : '',
+          marks && !mark ? 'ndg-trace-dim' : '',
+        ].filter(Boolean).join(' ');
+        const color = mark ? (mark.bad ? 'var(--danger)' : 'var(--ok)') : LINK_UP;
+        const size = mark ? 18 : 14;
+        return {
+          ...e,
+          data: { ...(e.data as Record<string, unknown>), trace: mark },
+          className: cls || undefined,
+          style: { ...e.style, ...(animate ? { animationDelay: `${edgeDelay(flow.edgeRank.indexOf(i))}ms` } : null) },
+          markerStart: { type: MarkerType.ArrowClosed, color, width: size, height: size },
+          markerEnd: { type: MarkerType.ArrowClosed, color, width: size, height: size },
+        };
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flow, animate, replayNonce, revealKey],
+    [flow, animate, replayNonce, revealKey, marks, walked],
   );
 
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<DeviceNode>(animatedNodes);
@@ -332,6 +448,22 @@ export function TopologyCanvas({ design, revealKey, edits }: { design: Design; r
     <div className="canvas-stack">
       <div className="canvas panel" data-testid="topology-canvas" aria-label="Network topology" style={flow.nodes.length > 24 ? { height: 'min(86vh, 900px)' } : undefined}>
       <div className="canvas-actions">
+        {trace ? (
+          <span className={`trace-banner ${trace.trace.ok ? 'ok' : 'bad'}`} role="status">
+            <b>{trace.trace.ok ? 'Ping works' : 'Ping fails'}</b>
+            <span className="trace-path">{traceLabel(trace.trace)}</span>
+          </span>
+        ) : null}
+        {trace ? (
+          <button type="button" className="chip" onClick={() => setWalkNonce((n) => n + 1)}>
+            Replay the route
+          </button>
+        ) : null}
+        {trace && onClearTrace ? (
+          <button type="button" className="chip" onClick={() => onClearTrace()}>
+            Clear the route
+          </button>
+        ) : null}
         <button type="button" className="chip" onClick={() => { setSkipped(false); setReplayNonce((n) => n + 1); }}>
           Replay
         </button>
