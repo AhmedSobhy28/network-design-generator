@@ -94,6 +94,35 @@ html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
   .ndg-node-reveal, .ndg-node-reveal .dev-node, .ndg-edge-reveal.edge-draw .react-flow__edge-path, .ndg-edge-reveal.edge-fade, .edge-label.reveal { animation: none !important; opacity: 1 !important; stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 }
 .ndg-exporting .ndg-node-reveal, .ndg-exporting .ndg-node-reveal .dev-node, .ndg-exporting .ndg-edge-reveal.edge-draw .react-flow__edge-path, .ndg-exporting .ndg-edge-reveal.edge-fade, .ndg-exporting .edge-label.reveal, .ndg-exporting .react-flow__node, .ndg-exporting .react-flow__edge { animation: none !important; transition: none !important; opacity: 1 !important; stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
+/* ---------- traced ping route: the packet walks the cables, hop by hop ---------- */
+.trace-banner { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--radius-sm); font-size: 12px; border: 1px solid; max-width: min(100%, 520px); }
+.trace-banner b { font-weight: 600; white-space: nowrap; }
+.trace-banner .trace-path { font-family: var(--font-code); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; }
+.trace-banner.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.trace-banner.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.react-flow__edge.ndg-trace-dim { filter: opacity(0.16); }
+.react-flow__node.ndg-trace-dim { filter: opacity(0.4); }
+.trace-halo { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.22; }
+.trace-line { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.trace-line.now { stroke-dasharray: 12 9; animation: trace-march 0.5s linear infinite; }
+@keyframes trace-march { to { stroke-dashoffset: -21; } }
+.trace-arrow { animation: trace-run 0.7s linear both; offset-rotate: auto; filter: drop-shadow(0 0 5px currentColor); }
+@keyframes trace-run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.dev-node { position: relative; }
+.trace-ring { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 76px; height: 76px; border-radius: 50%; pointer-events: none; border: 2px solid; }
+.trace-ring.ok { border-color: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 16%, transparent), 0 0 22px color-mix(in srgb, var(--ok) 45%, transparent); }
+.trace-ring.bad { border-color: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent), 0 0 22px color-mix(in srgb, var(--danger) 45%, transparent); }
+.trace-ring.now { animation: trace-pulse 0.7s ease-in-out infinite; }
+@keyframes trace-pulse { 50% { transform: translateX(-50%) scale(1.08); opacity: 0.75; } }
+.trace-stop { position: absolute; top: -12px; left: calc(50% + 30px); width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; line-height: 1; background: var(--danger); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .trace-line.now, .trace-arrow, .trace-ring.now { animation: none !important; }
+  .trace-line.now { stroke-dasharray: none; }
+  .trace-arrow { display: none; }
+}
+.ndg-exporting .trace-arrow, .ndg-exporting .trace-line.now { animation: none !important; }
+.ndg-exporting .trace-line.now { stroke-dasharray: none !important; }
+
 .link-note { margin: 8px 0; padding: 9px 12px; border-radius: var(--radius-sm); font-size: 12.5px; }
 .link-note.warn { background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent); color: #ffd5dc; }
 .link-note.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); color: #d6ffe4; }
