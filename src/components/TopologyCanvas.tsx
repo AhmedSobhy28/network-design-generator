@@ -180,7 +180,8 @@ function TraceArrow({ runner }: { runner: TraceRunner }): ReactElement {
       style={{ color, offsetPath: `path("${runner.d}")`, animationDuration: `${runner.ms}ms` }}
       pointerEvents="none"
     >
-      <path d="M -5 -9 L 15 0 L -5 9 Z" fill={color} />
+      <circle r="15" fill={color} opacity="0.22" />
+      <path d="M -13 -19 L 33 0 L -13 19 Z" fill={color} stroke={color} strokeWidth="2" strokeLinejoin="round" />
     </g>
   );
 }
@@ -192,8 +193,14 @@ function TraceArrow({ runner }: { runner: TraceRunner }): ReactElement {
  */
 const ICON_R = 30;
 
-/** How long the packet takes to cross one cable in the traced route. */
-const HOP_MS = 700;
+/**
+ * How fast the packet travels, in pixels per millisecond. One steady speed for the whole route, so
+ * the arrow glides across the drawing at the same pace whatever the number of hops - a long route
+ * takes longer than a short one instead of each cable getting its own fixed timer.
+ */
+const RUN_SPEED = 0.17;
+/** Never finish the run faster than this, however short the route is. */
+const RUN_MIN_MS = 1200;
 
 /**
  * The line drawn for one cable, shared by the cable itself and by the joined route, so the
@@ -441,7 +448,7 @@ export function TopologyCanvas({
     if (parts.length === 0) return null;
     return {
       d: parts.join(' '),
-      ms: Math.max(HOP_MS, parts.length * HOP_MS),
+      ms: Math.max(RUN_MIN_MS, Math.round(total / RUN_SPEED)),
       at: at.map((x) => ({ id: x.id, frac: total > 0 ? x.along / total : 0 })),
     };
   }, [trace, marks, flow.nodes, flow.edges]);
