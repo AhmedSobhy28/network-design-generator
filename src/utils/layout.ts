@@ -134,9 +134,7 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   const rest = nodes.map((n) => n.id).filter((id) => !isGw(id) && !isTop(id));
   const seen = new Set<string>([...gws, ...tops]);
   const children = new Map<string, string[]>();
-  const level = new Map<string, number>();
   const grow = (rootId: string): void => {
-    level.set(rootId, 0);
     const q = [rootId];
     while (q.length) {
       const cur = q.shift()!;
@@ -145,7 +143,6 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
         .sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b));
       for (const nb of nbs) {
         seen.add(nb);
-        level.set(nb, (level.get(cur) ?? 0) + 1);
         children.set(cur, [...(children.get(cur) ?? []), nb]);
         q.push(nb);
       }
@@ -174,35 +171,65 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
     roots.push(id);
     grow(id);
   }
+  // Positions. A row of twelve PCs is unreadable, so a node's children are laid out as a small
+  // grid under it: two columns for three children, three for nine, and so on. Each child still
+  // gets a whole column of its own, so nothing overlaps, and the whole drawing stays roughly
+  // square instead of one long line.
   const xOf = new Map<string, number>();
-  let leaf = 0;
-  const place = (id: string): number => {
-    const kids = children.get(id) ?? [];
-    let x: number;
-    if (kids.length === 0) {
-      x = leaf * X_GAP;
-      leaf += 1;
-    } else {
-      const xs = kids.map((k) => place(k));
-      x = (xs[0] + xs[xs.length - 1]) / 2;
-    }
-    xOf.set(id, x);
-    return x;
+  const yOf = new Map<string, number>();
+  const perRowOf = (id: string): number => {
+    const kids = (children.get(id) ?? []).length;
+    return Math.max(1, Math.ceil(Math.sqrt(kids)));
   };
-  for (const r of roots) {
-    place(r);
-    leaf += 0.5; // a little air between branches
-  }
+  /** How many columns wide this node's whole subtree is. */
+  const colsOf = (id: string): number => {
+    const kids = children.get(id) ?? [];
+    if (kids.length === 0) return 1;
+    const perRow = perRowOf(id);
+    let width = 0;
+    for (let i = 0; i < kids.length; i += perRow) {
+      width = Math.max(width, kids.slice(i, i + perRow).reduce((sum, k) => sum + colsOf(k), 0));
+    }
+    return width;
+  };
+  /** Places this node and everything under it. Returns the y of the lowest row it used. */
+  const place = (id: string, left: number, top: number): number => {
+    const kids = children.get(id) ?? [];
+    const width = colsOf(id) * X_GAP;
+    xOf.set(id, left + width / 2);
+    yOf.set(id, top);
+    if (kids.length === 0) return top;
+    const perRow = perRowOf(id);
+    let rowTop = top + Y_GAP;
+    let bottom = top;
+    for (let i = 0; i < kids.length; i += perRow) {
+      const row = kids.slice(i, i + perRow);
+      const rowWidth = row.reduce((sum, k) => sum + colsOf(k) * X_GAP, 0);
+      let x = left + (width - rowWidth) / 2;
+      let rowBottom = rowTop;
+      for (const k of row) {
+        rowBottom = Math.max(rowBottom, place(k, x, rowTop));
+        x += colsOf(k) * X_GAP;
+      }
+      bottom = Math.max(bottom, rowBottom);
+      rowTop = rowBottom + Y_GAP;
+    }
+    return bottom;
+  };
   // a hub in the middle of a row of three or fewer routers stays in the row; tops go above
   const hasTop = tops.length > 0;
-  const rowY = hasTop ? Y_GAP : 0;
+  let cursor = 0;
+  for (const r of roots) {
+    place(r, cursor, hasTop ? Y_GAP : 0);
+    cursor += colsOf(r) * X_GAP + X_GAP / 2; // a little air between branches
+  }
   for (const t of tops) {
     const ns = (nbrs.get(t) ?? []).filter((x) => xOf.has(x));
     const xs = ns.map((x) => xOf.get(x)!);
     const sorted = [...xs].sort((p, q) => p - q);
     // median neighbour: the middle router sits straight under the meeting-point switch
     xOf.set(t, sorted.length ? (isCore(t) ? (sorted[0] + sorted[sorted.length - 1]) / 2 : sorted[Math.floor((sorted.length - 1) / 2)]) : 0);
-    level.set(t, -1);
+    yOf.set(t, 0);
   }
   // two top nodes (internet cloud and meeting-point switch) must not land on top of each other
   const placedTops: number[] = [];
@@ -216,8 +243,7 @@ export function buildGraph(design: Design): { nodes: GraphNode[]; edges: GraphEd
   const mid = (Math.min(...all) + Math.max(...all)) / 2;
   for (const n of nodes) {
     n.x = (xOf.get(n.id) ?? 0) - mid;
-    const lv = level.get(n.id) ?? 0;
-    n.y = lv < 0 ? 0 : rowY + lv * Y_GAP;
+    n.y = yOf.get(n.id) ?? 0;
   }
   // devices the user dragged keep the place they were dropped on
   const moved = design.project.positions ?? {};
