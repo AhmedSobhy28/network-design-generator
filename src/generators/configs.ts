@@ -217,9 +217,23 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
     add(` ip address ${a.ip} ${a.mask}`);
     add(' no shutdown');
   }
+  // A second gateway (a layer 3 switch) wired into a LAN like an ordinary device: the plan gives
+  // it a fixed address on that port, so the port has to be routed and carry the address, or its
+  // default route points at a gateway it cannot reach.
+  const routedStatic = c.addrs.filter((x) => x.mode === 'static' && x.port);
+  for (const a of routedStatic) {
+    const net = design.networks.find((n) => n.id === a.networkId)!;
+    const sn = c.subnet(a.networkId);
+    add(`interface ${a.port}`);
+    add(` description ${net.name} (this switch is not the gateway here)`);
+    add(' no switchport', 'Make this a routed port so it can hold the address the plan gives it.');
+    add(` ip address ${a.ip} ${a.mask}`, `Its fixed address in ${net.name}; ${sn?.gateway ?? 'the router'} is the gateway.`);
+    add(' no shutdown');
+  }
   // access ports per VLAN
   const byVlan = new Map<number, string[]>();
   for (const l of c.links.filter((x) => x.kind !== 'wan' && !x.manual)) {
+    if (routedStatic.some((a) => a.port === myPort(c, l))) continue;
     const sn = c.subnet(l.networkId);
     if (!sn?.vlanId) continue;
     byVlan.set(sn.vlanId, [...(byVlan.get(sn.vlanId) ?? []), myPort(c, l)]);

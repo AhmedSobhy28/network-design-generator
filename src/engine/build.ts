@@ -441,8 +441,9 @@ function build(rawProject: Project): Design {
         if (gwIsL3) {
           reserved = 1;
         } else if (gw) {
-          reserved = 1; // uplink (star to the gateway, or chained)
-          if (idx === 0) reserved += Math.max(0, list.length - 1 - Math.max(0, gw.model.ports.length - 1));
+          reserved = 1; // uplink to the gateway
+          // The other switches in the LAN chain off the first one, so it gives up a port each.
+          if (idx === 0) reserved += Math.max(0, list.length - 1);
         } else {
           reserved = idx === 0 ? Math.max(0, list.length - 1) : 1;
         }
@@ -509,9 +510,12 @@ function build(rawProject: Project): Design {
       }
     } else if (sw.length > 1 && root) {
       for (const s of sw.slice(1)) {
-        // Extra switches uplink straight to the gateway while it has free ports (the PT-style
-        // star a student draws by hand); then chain under the first switch with a free port.
-        let hub: Inst | undefined = gw && freePorts(gw) > reserveGw ? gw : undefined;
+        // Every switch in a LAN has to stay in one layer-2 domain, because the gateway holds one
+        // address for the LAN. A layer 3 switch can take each switch on its own port: they all
+        // land in the same VLAN behind its one SVI. A router or firewall port holds a single
+        // address, and a second port in the same subnet is not valid IOS, so the extra switches
+        // chain switch to switch under the first one instead.
+        let hub: Inst | undefined = gw && gwIsL3 && freePorts(gw) > reserveGw ? gw : undefined;
         if (!hub) hub = sw.find((x) => x !== s && freePorts(x) > 0);
         if (!hub) throw new BuildError(`Could not find a free port to link ${s.dev.name} in LAN "${lan.name}".`);
         connect(hub, takePort(hub, hub === gw ? 'first' : 'last'), s, takePort(s, 'last'), lan.id, 'uplink');
