@@ -204,12 +204,28 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
   const c = ctxFor(design, dev);
   baseLines(add, dev.name, '0 15');
   add('ip routing', 'Turns the switch into a router for its VLAN interfaces and routed ports.');
+  // A port put into a VLAN that was never created is an error in the CLI, so create every VLAN this
+  // switch uses: the ones it is the gateway of, and the ones its access ports sit in.
+  const routedStatic = c.addrs.filter((x) => x.mode === 'static' && x.port);
   const lanAddrs = c.addrs.filter((a) => a.mode === 'gateway');
+  const nameOf = (networkId: string): string => design.networks.find((n) => n.id === networkId)?.name ?? 'LAN';
+  const vlanNames = new Map<number, string>();
+  const accessPorts = new Map<number, string[]>();
   for (const a of lanAddrs) {
-    const net = design.networks.find((n) => n.id === a.networkId)!;
-    const sn = c.subnet(a.networkId)!;
-    add(`vlan ${sn.vlanId}`);
-    add(` name ${slug(net.name)}`, `VLAN for the LAN ${net.name}.`);
+    const sn = c.subnet(a.networkId);
+    if (sn?.vlanId) vlanNames.set(sn.vlanId, nameOf(a.networkId));
+  }
+  for (const l of c.links.filter((x) => x.kind !== 'wan' && !x.manual)) {
+    const port = myPort(c, l);
+    if (routedStatic.some((a) => a.port === port)) continue;
+    const sn = c.subnet(l.networkId);
+    if (!sn?.vlanId) continue;
+    vlanNames.set(sn.vlanId, nameOf(l.networkId));
+    accessPorts.set(sn.vlanId, [...(accessPorts.get(sn.vlanId) ?? []), port]);
+  }
+  for (const [vlan, name] of [...vlanNames].sort((a, b) => a[0] - b[0])) {
+    add(`vlan ${vlan}`);
+    add(` name ${slug(name)}`, `VLAN for the LAN ${name}.`);
   }
   const acls = isolation(c, add);
   for (const a of lanAddrs) {
@@ -235,7 +251,6 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
   // A second gateway (a layer 3 switch) wired into a LAN like an ordinary device: the plan gives
   // it a fixed address on that port, so the port has to be routed and carry the address, or its
   // default route points at a gateway it cannot reach.
-  const routedStatic = c.addrs.filter((x) => x.mode === 'static' && x.port);
   for (const a of routedStatic) {
     const net = design.networks.find((n) => n.id === a.networkId)!;
     const sn = c.subnet(a.networkId);
@@ -245,15 +260,7 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
     add(` ip address ${a.ip} ${a.mask}`, `Its fixed address in ${net.name}; ${sn?.gateway ?? 'the router'} is the gateway.`);
     add(' no shutdown');
   }
-  // access ports per VLAN
-  const byVlan = new Map<number, string[]>();
-  for (const l of c.links.filter((x) => x.kind !== 'wan' && !x.manual)) {
-    if (routedStatic.some((a) => a.port === myPort(c, l))) continue;
-    const sn = c.subnet(l.networkId);
-    if (!sn?.vlanId) continue;
-    byVlan.set(sn.vlanId, [...(byVlan.get(sn.vlanId) ?? []), myPort(c, l)]);
-  }
-  for (const [vlan, ports] of byVlan) {
+  for (const [vlan, ports] of accessPorts) {
     for (const r of portRanges(ports)) {
       add(`interface range ${r}`);
       add(' switchport mode access', 'These ports connect hosts or switches of one LAN.');

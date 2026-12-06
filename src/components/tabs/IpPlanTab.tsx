@@ -75,7 +75,7 @@ export function IpPlanTab({ design }: { design: Design }): ReactElement {
               <TableRow key={i}>
                 <TableCell>{a.device}</TableCell>
                 <TableCell>{netName(a.networkId)}</TableCell>
-                <TableCell className="mono">{a.port ?? 'FastEthernet0'}</TableCell>
+                <TableCell className="mono">{a.port ?? '-'}</TableCell>
                 <TableCell className="mono">{a.ip || 'from DHCP'}</TableCell>
                 <TableCell className="mono">{a.mask}</TableCell>
                 <TableCell>{modeLabel[a.mode]}</TableCell>
@@ -94,7 +94,7 @@ export function IpPlanTab({ design }: { design: Design }): ReactElement {
             </div>
             <dl>
               <Row label="Network">{netName(a.networkId)}</Row>
-              <Row label="Interface"><span className="mono">{a.port ?? 'FastEthernet0'}</span></Row>
+              <Row label="Interface"><span className="mono">{a.port ?? '-'}</span></Row>
               <Row label="Mask"><span className="mono">{a.mask}</span></Row>
               <Row label="How">{modeLabel[a.mode]}</Row>
             </dl>

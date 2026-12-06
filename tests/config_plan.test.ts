@@ -83,6 +83,12 @@ function prefixMaskInt(prefix: number): number {
   return prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
 }
 
+function maskToPrefix(mask: string): number {
+  let bits = 0;
+  for (let n = ipToInt(mask); n; n >>>= 1) bits += n & 1;
+  return bits;
+}
+
 /** Every way the config text of a built design can disagree with the plan behind it. */
 function planMismatches(project: Project): string[] {
   const bad: string[] = [];
@@ -169,6 +175,58 @@ function planMismatches(project: Project): string[] {
         : routeLines.includes(`ip route ${r.destination} ${r.mask} ${r.nextHop}`);
       if (!found) bad.push(`${dev.name}: the plan route ${r.destination}/${r.mask} via ${r.nextHop} is missing from the config`);
     }
+    // A fixed address has to sit on the port cabled into its own network.
+    for (const a of myAddrs) {
+      if (!a.port || a.mode === 'dhcp' || a.port.startsWith('Vlan')) continue;
+      const cable = design.links.find((l) => (l.from.device === dev.name && l.from.port === a.port) || (l.to.device === dev.name && l.to.port === a.port));
+      if (cable && cable.networkId !== a.networkId) {
+        const on = design.networks.find((n) => n.id === cable.networkId)?.name ?? cable.networkId;
+        const want = design.networks.find((n) => n.id === a.networkId)?.name ?? a.networkId;
+        bad.push(`${dev.name}: ${a.ip} is put on ${a.port}, but that cable goes into "${on}" and the address belongs to "${want}"`);
+      }
+    }
+
+    // Anything the config points at has to exist on the same device: an access list, a VLAN, or
+    // the interface NAT sends traffic out of. A reference to something never defined is an error
+    // in the CLI, and the lab fails with nothing on screen to explain it.
+    const globals = cmds.filter((c) => !/^\s/.test(c) && !c.startsWith('!'));
+    const aclNames = new Set(globals.filter((g) => g.startsWith('ip access-list extended ')).map((g) => g.split(/\s+/)[3]));
+    const vlanIds = new Set(globals.filter((g) => /^vlan \d+$/.test(g)).map((g) => g.split(/\s+/)[1]));
+    for (const b of blocks) {
+      for (const l of b.body) {
+        const group = /^ip access-group (\S+) in$/.exec(l);
+        if (group && !aclNames.has(group[1])) bad.push(`${dev.name}: ${b.name} uses access list ${group[1]}, which the config never defines`);
+      }
+      const svi = /^Vlan(\d+)$/.exec(b.name);
+      if (svi && !vlanIds.has(svi[1])) bad.push(`${dev.name}: interface Vlan${svi[1]} is set up but vlan ${svi[1]} is never created`);
+      const accessVlan = b.body.find((l) => l.startsWith('switchport access vlan '));
+      if (accessVlan && !vlanIds.has(accessVlan.split(/\s+/)[3])) bad.push(`${dev.name}: ${b.name} is put in vlan ${accessVlan.split(/\s+/)[3]}, which is never created`);
+    }
+    for (const cmd of cmds) {
+      const natPort = /^ip nat inside source list \d+ interface (\S+) overload$/.exec(cmd)?.[1];
+      if (natPort && !blocks.some((b) => b.name === natPort)) bad.push(`${dev.name}: NAT sends traffic out ${natPort}, which the config never sets up`);
+    }
+    const poolNames = globals.filter((g) => g.startsWith('ip dhcp pool ')).map((g) => g.split(/\s+/)[3]);
+    if (new Set(poolNames).size !== poolNames.length) bad.push(`${dev.name}: two DHCP pools are named the same`);
+
+    // A static route is only usable when the next hop sits on a network this device is attached to.
+    const attached = blocks.flatMap((b) => {
+      const ip = b.body.find((l) => l.startsWith('ip address '));
+      if (!ip) return [];
+      const addr = ip.split(/\s+/)[2];
+      const mask = ip.split(/\s+/)[3];
+      const size = 2 ** (32 - maskToPrefix(mask));
+      return [{ net: (ipToInt(addr) & ~(size - 1)) >>> 0, size }];
+    });
+    for (const cmd of cmds) {
+      const route = /^(?:ip route|route \S+) (\S+) (\S+) (\S+)$/.exec(cmd);
+      if (!route) continue;
+      const hop = ipToInt(route[3]);
+      if (!attached.some((n) => hop >= n.net && hop < n.net + n.size)) {
+        bad.push(`${dev.name}: route to ${route[1]} goes via ${route[3]}, which is not on any network this device is attached to`);
+      }
+    }
+
     // NAT list covers the base block.
     const natLine = cmds.find((l) => l.startsWith('access-list 1 permit '));
     if (natLine) {
@@ -229,6 +287,36 @@ describe('the config text says what the engine planned', () => {
     expect(gatewayAddresses).toHaveLength(1);
     const switchLinks = design.links.filter((l) => l.kind === 'uplink');
     expect(switchLinks).toHaveLength(2); // one to the router, one switch to switch
+    expect(planMismatches(project)).toEqual([]);
+  });
+
+  it('gives a spare gateway one address per LAN it is wired into', () => {
+    // The same device can be the spare gateway in two LANs. Each LAN has its own port and its own
+    // address, so a map keyed by device alone put both addresses on the same port and left one
+    // cable with no address at all.
+    const project: Project = {
+      name: 'spare in two LANs', baseBlock: '10.0.0.0/16',
+      networks: [
+        { id: 'n1', name: 'Front office', type: 'LAN' },
+        { id: 'n2', name: 'Back office', type: 'LAN' },
+      ],
+      devices: [
+        { id: 'a', category: 'router', model: '2911', quantity: 1, networks: ['n1'] },
+        { id: 'b', category: 'router', model: '2911', quantity: 1, networks: ['n2'] },
+        { id: 'c', category: 'l3switch', model: '3560-24PS', quantity: 1, networks: ['n1', 'n2'] },
+        { id: 'd', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n1'] },
+        { id: 'e', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n2'] },
+      ],
+    };
+    const design = buildDesign(project);
+    expect(design.messages.filter((m) => m.level === 'error')).toEqual([]);
+    const spare = design.addresses.filter((a) => a.device === 'MLS1');
+    expect(spare).toHaveLength(2);
+    expect(new Set(spare.map((a) => a.port)).size).toBe(2);
+    for (const a of spare) {
+      const cable = design.links.find((l) => (l.from.device === 'MLS1' && l.from.port === a.port) || (l.to.device === 'MLS1' && l.to.port === a.port));
+      expect(cable?.networkId).toBe(a.networkId);
+    }
     expect(planMismatches(project)).toEqual([]);
   });
 

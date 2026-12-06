@@ -335,7 +335,6 @@ function build(rawProject: Project): Design {
   const wans = networks.filter((n) => n.type === 'WAN');
   const vlanOf = new Map(lans.map((n, i) => [n.id, (i + 1) * 10]));
 
-  // ---- 1. expand quantities into individual devices
   const counters = new Map<Category, number>();
   const insts: Inst[] = [];
   const wireless: WirelessLink[] = [];
@@ -367,7 +366,6 @@ function build(rawProject: Project): Design {
       addInst(d.category, d.model, nets);
     }
   }
-  // Auto-added switches must not reuse names of user switches: counters already cover that.
 
   const links: Link[] = [];
   const gatewayPortOfLan = new Map<string, { inst: Inst; port: string }>();
@@ -383,9 +381,11 @@ function build(rawProject: Project): Design {
     });
   };
 
-  // ---- 2. LAN wiring
   /** Gateways past the first in a LAN: wired like end devices, given a static address. */
-  const demoted = new Map<string, string>(); // device name -> port on that device
+  // Keyed by device and LAN: one router can be the spare gateway in more than one LAN, and each
+  // of those ports needs its own address.
+  const demotedPorts = new Map<string, string>();
+  const demotedDevices = new Set<string>();
   for (const lan of lans) {
     const members = insts.filter((i) => i.dev.networkIds.includes(lan.id));
     if (lan.core) {
@@ -548,7 +548,10 @@ function build(rawProject: Project): Design {
       if (!hub || usable(hub) === 0) throw new BuildError(`Could not find a free switch port for ${e.dev.name} in LAN "${lan.name}".`);
       const ep = takePort(e, 'first');
       connect(e, ep, hub, takePort(hub, 'first'), lan.id, 'access');
-      if (isGateway(e.dev.category)) demoted.set(e.dev.name, ep);
+      if (isGateway(e.dev.category)) {
+        demotedPorts.set(`${e.dev.name}|${lan.id}`, ep);
+        demotedDevices.add(e.dev.name);
+      }
       onHub += 1;
     }
     const wifiHost = aps.length > 0 ? aps : gw && gw.model.id === '819HGW' ? [gw] : [];
@@ -563,7 +566,6 @@ function build(rawProject: Project): Design {
     });
   }
 
-  // ---- 3. WAN wiring
   const ispOf = new Map<string, Inst>();
   let ispCount = 0;
   for (const wan of wans) {
@@ -611,7 +613,6 @@ function build(rawProject: Project): Design {
     }
   }
 
-  // ---- 4. addressing
   interface Need {
     net: NetworkInput;
     required: number;
@@ -697,9 +698,9 @@ function build(rawProject: Project): Design {
         addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static' });
       }
     }
-    for (const e of members.filter((i) => demoted.has(i.dev.name))) {
+    for (const e of members.filter((i) => demotedPorts.has(`${i.dev.name}|${net.id}`))) {
       // Extra routers wired into the LAN get a fixed address on the port that links them in.
-      addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port: demoted.get(e.dev.name) });
+      addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port: demotedPorts.get(`${e.dev.name}|${net.id}`) });
     }
     if (net.core) {
       // Meeting-point LAN: every router gets a fixed address on the port facing the core switch.
@@ -732,7 +733,6 @@ function build(rawProject: Project): Design {
     addresses.push({ device: link.to.device, networkId: wan.id, ip: sn.lastHost, mask: sn.mask, mode: 'wan', port: link.to.port });
   }
 
-  // ---- 5. routing (static)
   const gateways = insts.filter((i) => isGateway(i.dev.category));
   const adj = new Map<string, { peer: string; peerIp: string; wanId: string }[]>();
   for (const g of gateways) adj.set(g.dev.name, []);
@@ -791,10 +791,10 @@ function build(rawProject: Project): Design {
     edgeOf.set(edgeName, { ispName: isp.dev.name, ispIp: ispAddr.ip });
   }
   const hopsOf = new Map<string, Map<string, { ip: string; hops: number }>>();
-  for (const g of gateways) if (!ispNames.has(g.dev.name) && !demoted.has(g.dev.name)) hopsOf.set(g.dev.name, firstHops(g.dev.name));
+  for (const g of gateways) if (!ispNames.has(g.dev.name) && !demotedDevices.has(g.dev.name)) hopsOf.set(g.dev.name, firstHops(g.dev.name));
   for (const g of gateways) {
     if (ispNames.has(g.dev.name)) continue;
-    if (demoted.has(g.dev.name)) {
+    if (demotedDevices.has(g.dev.name)) {
       // A spare router wired into a LAN just needs a default route to that LAN's gateway.
       const own = addresses.find((a) => a.device === g.dev.name && a.mode === 'static');
       const sn = own ? placed.get(own.networkId) : undefined;
