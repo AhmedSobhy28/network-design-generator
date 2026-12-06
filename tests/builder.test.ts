@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildDesign } from '../src/engine/build';
-import { cableFor, CATALOG, CATEGORIES, modelsFor } from '../src/engine/catalog';
+import { cableFor, CATALOG, CATEGORIES, isEndDevice, modelsFor } from '../src/engine/catalog';
 import { buildCablingTable } from '../src/generators/cabling';
 import { generateConfigs, portRanges } from '../src/generators/configs';
 import { buildMatrix } from '../src/generators/matrix';
@@ -632,5 +632,24 @@ describe('office example (departments behind one layer 3 core)', () => {
     const generic = CATALOG.find((m) => m.id === 'WiredEndDevice-PT')!;
     expect(generic.category).toBe('other');
     expect(generic.note).toMatch(/fingerprint/i);
+  });
+});
+
+describe('the address plan names the interface of every cabled end device', () => {
+  it.each(EXAMPLES.map((e) => e.id))('%s', (id) => {
+    const design = buildDesign(ex(id));
+    let named = 0;
+    for (const a of design.addresses) {
+      if (a.mode !== 'static' && a.mode !== 'dhcp') continue;
+      const dev = design.devices.find((d) => d.name === a.device)!;
+      if (!isEndDevice(dev.category)) continue;
+      const cable = design.links.find((l) => l.networkId === a.networkId && (l.from.device === a.device || l.to.device === a.device));
+      const want = cable ? (cable.from.device === a.device ? cable.from.port : cable.to.port) : undefined;
+      // The plan has to name the port the cable is in, so it matches the Cables tab. Only a device
+      // with no cable at all (a wireless client) is left without one.
+      expect(a.port, `${a.device} in ${a.networkId}`).toBe(want);
+      if (want) named += 1;
+    }
+    expect(named).toBeGreaterThan(0);
   });
 });

@@ -667,6 +667,11 @@ function build(rawProject: Project): Design {
   const addresses: Address[] = [];
   const addrOf = (device: string, netId: string): Address | undefined =>
     addresses.find((a) => a.device === device && a.networkId === netId);
+  /** The port a device is cabled on inside that network. A wireless client has no cable, so no port. */
+  const cablePort = (device: string, netId: string): string | undefined => {
+    const l = links.find((x) => x.networkId === netId && (x.from.device === device || x.to.device === device));
+    return l ? (l.from.device === device ? l.from.port : l.to.port) : undefined;
+  };
 
   for (const net of lans) {
     const sn = placed.get(net.id)!;
@@ -695,7 +700,7 @@ function build(rawProject: Project): Design {
     }
     for (const cat of STATIC_ORDER) {
       for (const e of members.filter((i) => i.dev.category === cat)) {
-        addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static' });
+        addresses.push({ device: e.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port: cablePort(e.dev.name, net.id) });
       }
     }
     for (const e of members.filter((i) => demotedPorts.has(`${i.dev.name}|${net.id}`))) {
@@ -716,11 +721,11 @@ function build(rawProject: Project): Design {
         sn.dhcpRange = { first: intToIp(next), last: sn.lastHost };
       }
       for (const c of clients) {
-        addresses.push({ device: c.dev.name, networkId: net.id, ip: '', mask: sn.mask, mode: 'dhcp' });
+        addresses.push({ device: c.dev.name, networkId: net.id, ip: '', mask: sn.mask, mode: 'dhcp', port: cablePort(c.dev.name, net.id) });
       }
     } else {
       for (const c of clients) {
-        addresses.push({ device: c.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static' });
+        addresses.push({ device: c.dev.name, networkId: net.id, ip: take(), mask: sn.mask, mode: 'static', port: cablePort(c.dev.name, net.id) });
       }
     }
   }
