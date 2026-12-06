@@ -65,7 +65,17 @@ export function buildMatrix(design: Design): MatrixRow[] {
     const any = hosts[0];
     return any ? { name: any.name, ip: addr(any.name, netId)?.ip ?? '', note: '' } : null;
   };
-  const edges = design.devices.filter((d) => isGateway(d.category) && design.links.some((l) => l.kind === 'wan' && (l.from.device === d.name || l.to.device === d.name) && design.devices.some((x) => x.auto && x.name.startsWith('ISP') && (l.from.device === x.name || l.to.device === x.name))));
+  // Each internet edge router has its own provider stand-in. Pair them here, so a row names the
+  // provider on the source's own link instead of whichever one happens to come first.
+  const edgeIsp = new Map<string, { isp: PlacedDevice; ip: string }>();
+  for (const isp of design.devices.filter((d) => d.auto && d.name.startsWith('ISP'))) {
+    const link = design.links.find((l) => l.kind === 'wan' && (l.from.device === isp.name || l.to.device === isp.name));
+    if (!link) continue;
+    const ip = design.addresses.find((a) => a.device === isp.name && a.networkId === link.networkId)?.ip;
+    if (!ip) continue;
+    edgeIsp.set(link.from.device === isp.name ? link.to.device : link.from.device, { isp, ip });
+  }
+  const edges = design.devices.filter((d) => isGateway(d.category) && edgeIsp.has(d.name));
 
   for (const src of lans) {
     const srcHosts = hostsOf(src.id);
@@ -130,23 +140,27 @@ export function buildMatrix(design: Design): MatrixRow[] {
     }
     // internet
     if (edges.length > 0) {
-      const isp = design.devices.find((d) => d.auto && d.name.startsWith('ISP'))!;
-      const ispLink = design.links.find((l) => l.from.device === isp.name || l.to.device === isp.name)!;
-      const ispAddr = design.addresses.find((a) => a.device === isp.name && a.networkId === ispLink.networkId)!;
+      // The edge this LAN actually leaves through: its own gateway when that is an edge, else the
+      // nearest edge it can reach. Its provider is the address to ping.
+      const near = srcGw
+        ? edges.find((e) => e.name === srcGw.name) ?? edges.find((e) => reachable(g, srcGw.name, e.name))
+        : undefined;
+      const isp = near ? edgeIsp.get(near.name) : undefined;
       let allowed = true;
       let reason: string;
       if (!srcGw) {
         allowed = false;
         reason = `${src.name} has no gateway.`;
-      } else if (!edges.some((e) => reachable(g, srcGw.name, e.name))) {
+      } else if (!near || !isp) {
         allowed = false;
         reason = `No WAN path from ${srcGw.name} to the internet edge.`;
       } else {
-        reason = `Default route to ${edges[0].name}, which translates addresses (NAT) toward ${isp.name}.`;
+        reason = `Default route to ${near.name}, which translates addresses (NAT) toward ${isp.isp.name}.`;
       }
+      const target = isp?.ip ?? '';
       rows.push({
-        from: from.name, fromNetwork: src.name, to: isp.name, toNetwork: 'Internet (stand-in)', target: ispAddr.ip,
-        allowed, reason, pingCommand: `ping ${ispAddr.ip}`,
+        from: from.name, fromNetwork: src.name, to: isp?.isp.name ?? 'Internet (stand-in)', toNetwork: 'Internet (stand-in)', target,
+        allowed, reason, pingCommand: target ? `ping ${target}` : 'ping (the provider address; see the address table)',
       });
     }
   }
