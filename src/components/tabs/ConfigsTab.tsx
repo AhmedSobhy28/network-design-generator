@@ -10,27 +10,30 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
   const [copied, setCopied] = useState(false);
   const [ar, setAr] = useState(false);
   const [copiedAr, setCopiedAr] = useState(false);
+  const [copyNote, setCopyNote] = useState('');
   const current = configs.find((c) => c.deviceId === selected) ?? configs[0];
 
   if (!current) return <p className="note">No configurations were generated.</p>;
 
   const copy = async (): Promise<void> => {
+    setCopyNote('');
     try {
       await navigator.clipboard.writeText(current.lines.map((l) => l.cmd).join('\n'));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      setCopied(false);
+      setCopyNote('The browser blocked copying. Select the lines and copy them by hand.');
     }
   };
 
   const copyAr = async (): Promise<void> => {
+    setCopyNote('');
     try {
       await navigator.clipboard.writeText(current.lines.map((l) => (l.cmd.trim() ? `${l.cmd}   ! ${explainAr(l.cmd).text}` : l.cmd)).join('\n'));
       setCopiedAr(true);
       window.setTimeout(() => setCopiedAr(false), 1500);
     } catch {
-      setCopiedAr(false);
+      setCopyNote('The browser blocked copying. Select the lines and copy them by hand.');
     }
   };
 
@@ -60,6 +63,7 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
         </label>
         {ar ? <button type="button" className="chip" onClick={copyAr}>{copiedAr ? 'Copied' : 'Copy with Arabic'}</button> : null}
         <button type="button" className="chip" onClick={copy}>{copied ? 'Copied' : 'Copy config'}</button>
+        {copyNote ? <span className="note" role="alert">{copyNote}</span> : null}
       </div>
       <p className="warn-banner" role="alert"><b>Change every CHANGE_ME password before you use these configs.</b> They are placeholders, not safe passwords.</p>
       <pre className="code" aria-label={`Configuration for ${current.hostname}`}>
@@ -71,7 +75,7 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
           </div>
         ))}
       </pre>
-      {ar ? <p className="note" dir="rtl">الشرح العربي مبني على جدول أوامر ثابت (من غير AI) ومحتاج مراجعة أحمد. الأوامر الغريبة مكتوب عليها "لسه مفيش شرح".</p> : null}
+      {ar ? <p className="note" dir="rtl">الشرح العربي مبني على جدول أوامر ثابت (من غير AI). الأوامر اللي مش موجودة في الجدول مكتوب عليها "لسه مفيش شرح".</p> : null}
       <p className="note">
         Generated configs are templates. Passwords are CHANGE_ME placeholders. In Packet Tracer, open the device, choose the CLI tab, press Enter,
         type enable, then configure terminal and paste. End devices are set from the IP plan tab.

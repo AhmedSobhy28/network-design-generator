@@ -77,7 +77,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
         <Input className="name-input h-9" aria-label="Project name" value={value.name} placeholder="e.g. My home network" onChange={(e) => onChange({ ...value, name: e.target.value })} />
       </section>
 
-      <section className="step" aria-label="Networks">
+      <section className="step" aria-label="Step 2: how many networks">
         <h3><span className="step-num">2</span> How many networks?</h3>
         <label className="field tiny"><span className="label">How many networks</span>
           <input aria-label="How many networks" type="number" min={1} max={30} value={value.wantedNetworks ?? ''} placeholder="auto" onChange={(e) => onChange({ ...value, wantedNetworks: e.target.value === '' ? undefined : Math.max(1, Math.min(30, toQty(e.target.value) || 1)) })} />
@@ -85,7 +85,7 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
         <p className="hint">{RULE_LINE}</p>
       </section>
 
-      <section className="step" aria-label="Step 2: devices">
+      <section className="step" aria-label="Step 3: add devices">
         <h3><span className="step-num">3</span> Add devices</h3>
         <p className="hint">Pick what it is, the Packet Tracer model and how many. Then press Draw my network.</p>
         {value.devices.map((d) => (

@@ -176,7 +176,7 @@ export class Twofish {
   }
 }
 
-// --- EAX mode, as Crypto++ implements it -------------------------------------------------
+// EAX mode, as Crypto++ implements it.
 
 function xor16(a: Uint8Array, b: Uint8Array): Uint8Array {
   const out = new Uint8Array(16);

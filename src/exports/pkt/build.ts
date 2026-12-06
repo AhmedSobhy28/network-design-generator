@@ -109,8 +109,6 @@ function fallbackModel(c: Category): string {
   return map[c];
 }
 
-// ---------------------------------------------------------------- ids
-
 function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -179,8 +177,6 @@ export function linkLocal(mac: string): string {
 export function xmlEscape(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-
-// ---------------------------------------------------------------- IOS config merge
 
 /** "interface range FastEthernet0/1 - 4" -> one "interface X" block per port. */
 export function expandRanges(lines: string[]): string[] {
@@ -322,8 +318,6 @@ export function splitVlans(commands: string[]): { rest: string[]; vlans: Map<num
   }
   return { rest, vlans };
 }
-
-// ---------------------------------------------------------------- build
 
 export interface BuildResult {
   xml: string;

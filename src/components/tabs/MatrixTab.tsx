@@ -5,15 +5,23 @@ import { Badge } from '../ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 import type { MatrixRow } from '../../generators/matrix';
 
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'allowed', label: 'Allowed' },
+  { id: 'denied', label: 'Denied' },
+] as const;
+
+type Filter = (typeof FILTERS)[number]['id'];
+
 export function MatrixTab({ rows }: { rows: MatrixRow[] }): ReactElement {
-  const [filter, setFilter] = useState<'all' | 'allowed' | 'denied'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const shown = rows.filter((r) => filter === 'all' || (filter === 'allowed') === r.allowed);
   return (
     <div className="table-wrap">
       <div className="chips">
-        {(['all', 'allowed', 'denied'] as const).map((f) => (
-          <button key={f} className={filter === f ? 'chip active' : 'chip'} onClick={() => setFilter(f)}>
-            {f}
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" aria-pressed={filter === f.id} className={filter === f.id ? 'chip active' : 'chip'} onClick={() => setFilter(f.id)}>
+            {f.label}
           </button>
         ))}
         <span className="count">{shown.length} of {rows.length} pairs</span>
