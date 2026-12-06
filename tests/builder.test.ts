@@ -267,6 +267,77 @@ describe('single LAN and firewall', () => {
   });
 });
 
+describe('base block typed with host bits set', () => {
+  // The engine clears the host bits when it carves the subnets, so 10.0.0.5/16 gives the same
+  // networks as 10.0.0.0/16. The config text has to use the same address: a list written with
+  // 10.0.0.5 and a /16 wildcard matches nothing, so NAT and the isolation list would do nothing.
+  const p: Project = {
+    name: 'host bits', baseBlock: '10.0.0.5/16', growthPercent: 25,
+    networks: [
+      { id: 'n1', name: 'Office', type: 'LAN' },
+      { id: 'n2', name: 'Guest', type: 'LAN', isolated: true },
+      { id: 'n3', name: 'Net', type: 'WAN' },
+    ],
+    devices: [
+      { id: 'd1', category: 'router', model: '2911', quantity: 1, networks: ['n1', 'n2', 'n3'] },
+      { id: 'd2', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n1'] },
+      { id: 'd3', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n2'] },
+      { id: 'd4', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n1'] },
+      { id: 'd5', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n2'] },
+    ],
+  };
+  it('carves the same subnets as the clean block', () => {
+    expect(errors(p)).toEqual([]);
+    const clean = buildDesign({ ...p, baseBlock: '10.0.0.0/16' });
+    expect(buildDesign(p).subnets.map((s) => `${s.network}/${s.prefix}`)).toEqual(clean.subnets.map((s) => `${s.network}/${s.prefix}`));
+  });
+  it('names the network address in the NAT list and the isolation list', () => {
+    const r1 = generateConfigs(buildDesign(p)).find((c) => c.hostname === 'R1')!.lines.map((l) => l.cmd).join('\n');
+    expect(r1).toContain('access-list 1 permit 10.0.0.0 0.0.255.255');
+    expect(r1).toContain(' deny ip 10.0.0.8 0.0.0.7 10.0.0.0 0.0.255.255');
+    expect(r1).not.toContain('10.0.0.5');
+  });
+});
+
+describe('two internet links', () => {
+  // Two routers, each with its own provider stand-in. A ping row must name the provider on the
+  // source's own link: the other provider is not reachable from there, so that ping would fail.
+  const p: Project = {
+    name: 'two isps', baseBlock: '10.0.0.0/16', growthPercent: 25,
+    networks: [
+      { id: 'n1', name: 'LAN A', type: 'LAN' },
+      { id: 'n2', name: 'LAN B', type: 'LAN' },
+      { id: 'w1', name: 'Internet A', type: 'WAN', medium: 'ethernet' },
+      { id: 'w2', name: 'Internet B', type: 'WAN', medium: 'ethernet' },
+    ],
+    devices: [
+      { id: 'd1', category: 'router', model: '2911', quantity: 1, networks: ['n1', 'w1'] },
+      { id: 'd2', category: 'router', model: '2911', quantity: 1, networks: ['n2', 'w2'] },
+      { id: 'd3', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n1'] },
+      { id: 'd4', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n2'] },
+      { id: 'd5', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n1'] },
+      { id: 'd6', category: 'pc', model: 'PC-PT', quantity: 1, networks: ['n2'] },
+    ],
+  };
+  const d = buildDesign(p);
+  const m = buildMatrix(d);
+  const ipOf = (name: string): string => d.addresses.find((a) => a.device === name)!.ip;
+  it('builds with one provider stand-in per link', () => {
+    expect(errors(p)).toEqual([]);
+    expect(d.devices.filter((x) => x.name.startsWith('ISP')).map((x) => x.name)).toEqual(['ISP', 'ISP2']);
+  });
+  it('each LAN pings the provider on its own edge link', () => {
+    const a = m.find((r) => r.fromNetwork === 'LAN A' && r.toNetwork.startsWith('Internet'))!;
+    const b = m.find((r) => r.fromNetwork === 'LAN B' && r.toNetwork.startsWith('Internet'))!;
+    expect(a.allowed && b.allowed).toBe(true);
+    expect(a.to).toBe('ISP');
+    expect(a.target).toBe(ipOf('ISP'));
+    expect(b.to).toBe('ISP2');
+    expect(b.target).toBe(ipOf('ISP2'));
+    expect(b.reason).toContain('toward ISP2');
+  });
+});
+
 describe('catalog vs the user\'s own Packet Tracer (screenshots, Dec 3 2026)', () => {
   // Exactly the models visible in his palette, per category.
   const hisRouters = ['PT8200', '4331', '4321', 'IR8340', '1941', '2901', '2911', '819IOX', '819HGW', '829', '1240', 'IR1101', 'PT-Router', 'PT-Empty', '1841', '2620XM', '2621XM', '2811'];

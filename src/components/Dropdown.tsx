@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -38,7 +38,9 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
   const id = useId();
   const selected = options.findIndex((o) => o.value === value);
 
-  const place = (): typeof pos | null => {
+  // Wrapped so the effect below can list it: the list re-places itself when the options change
+  // while it is open, instead of holding on to the first version of this function.
+  const place = useCallback((): typeof pos | null => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return null;
     const room = window.innerHeight - r.bottom - 12;
@@ -51,7 +53,7 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
       minWidth: r.width,
       maxHeight,
     };
-  };
+  }, [alignRight, options.length]);
   const show = (): void => {
     const p = place();
     if (!p) return;
@@ -96,7 +98,7 @@ export function Dropdown({ label, options, value, onChange, buttonText, placehol
       window.removeEventListener('resize', follow);
       window.removeEventListener('scroll', follow, true);
     };
-  }, [open]);
+  }, [open, place]);
 
   useEffect(() => {
     // keep the active option visible by scrolling only the list, never the page

@@ -1,4 +1,5 @@
 import { getModel } from '../engine/catalog';
+import { parseCidr } from '../utils/ipv4';
 import type { Address, ConfigLine, Design, DeviceConfig, Link, PlacedDevice, Subnet } from '../types/project';
 
 type Add = (cmd: string, why?: string) => void;
@@ -127,9 +128,23 @@ function isolation(c: Ctx, add: Add): Map<string, string> {
   return acls;
 }
 
+/**
+ * The base block the config text has to name in access lists and NAT.
+ *
+ * The engine clears the host bits before it carves subnets (10.0.0.5/16 becomes 10.0.0.0/16),
+ * so the text must use the same network address: a list written with 10.0.0.5 and a /16
+ * wildcard matches nothing and would leave the network open.
+ */
 function baseOf(design: Design): { network: string; prefix: number } {
-  const [network, p] = design.project.baseBlock.trim().split('/');
-  return { network, prefix: Number(p) };
+  const raw = design.project.baseBlock.trim();
+  const [network, p] = raw.split('/');
+  try {
+    const parsed = parseCidr(raw);
+    return { network: parsed.network, prefix: parsed.prefix };
+  } catch {
+    // The engine rejects a broken block with its own message; keep the raw text here.
+    return { network, prefix: Number(p) };
+  }
 }
 
 function wildcardOf(prefix: number): string {

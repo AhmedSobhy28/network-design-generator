@@ -71,7 +71,7 @@ export function explainPing(design: Design, matrix: MatrixRow[], fromName: strin
   if (!reach.has(srcGw.name)) {
     return fail(`It will fail: ${from.name} has no cable path to its gateway ${srcGw.name}.`, [...steps, `${from.name} must send to its gateway ${srcGw.name}, but the cables do not reach it through switches.`]);
   }
-  steps.push(`Different LANs: ${from.name} sends the packet to its gateway ${srcGw.name}${ipOf(design, srcGw.name) ? '' : ''}.`);
+  steps.push(`Different LANs: ${from.name} sends the packet to its gateway ${srcGw.name}.`);
   const row = matrix.find((r) => r.fromNetwork === fromNet.name && r.toNetwork === toNet.name);
   if (!row) return fail('There is no routing prediction for these two networks.', steps);
   const dstGw = gatewayOfNetwork(design, toNet.id);
