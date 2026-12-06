@@ -51,6 +51,16 @@ describe('autosave', () => {
     s.setItem(STORAGE_KEY, JSON.stringify({ v: 1, project: broken, drawn: broken }));
     expect(loadDesign(s)).toBeNull();
   });
+  it('drops a saved drawing when the builder has no devices left', () => {
+    // Emptying the device list is not the same as clearing the drawing, and an older save can hold
+    // both. The drawing must not come back on the next visit when there is nothing to draw.
+    const s = store();
+    saveDesign({ project: { ...P, devices: [] }, drawn: autoNetworks(P).project, dirty: true }, s);
+    const back = loadDesign(s);
+    expect(back?.drawn).toBeNull();
+    expect(back?.dirty).toBe(false);
+    expect(back?.project.devices).toEqual([]);
+  });
   it('survives a storage that throws', () => {
     expect(() => saveDesign({ project: P, drawn: null }, { setItem: () => { throw new Error('full'); } })).not.toThrow();
   });

@@ -161,6 +161,10 @@ export default function Home(): ReactElement {
   const edit = (next: Project): void => {
     setProject(next);
     setIsSample(false);
+    if (next.devices.length === 0) {
+      clearDrawing();
+      return;
+    }
     if (drawn) setDirty(true);
   };
   const draw = (): void => {
@@ -172,6 +176,16 @@ export default function Home(): ReactElement {
     setDirty(false);
     setRevealKey((k) => k + 1);
     setTab('topology');
+  };
+  // Takes the drawing away and keeps the device list, so Draw can put it back. Undo restores both.
+  const clearDrawing = (): void => {
+    if (!drawn) return;
+    remember();
+    setDrawn(null);
+    setDirty(false);
+    setAutoNotes([]);
+    setTrace(null);
+    setIsSample(false);
   };
 
   const patchDrawn = (patch: Partial<Project>): void => {
@@ -221,6 +235,12 @@ export default function Home(): ReactElement {
             Draw my network
           </Button>
           {project.devices.length === 0 ? <p className="hint" role="status">Add at least one device to draw a network.</p> : null}
+          {drawn !== null ? (
+            <div className="open-row">
+              <Button type="button" variant="outline" className="h-11 sm:h-8" onClick={clearDrawing}>Clear drawing</Button>
+              <span className="hint">Clears the drawing and keeps your devices. Undo brings it back.</span>
+            </div>
+          ) : null}
           <div className="open-row">
             <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
             <Button type="button" variant="outline" className="h-11 sm:h-8" onClick={() => fileRef.current?.click()} title="Open a design you saved with Download, JSON">Open saved design (JSON)</Button>
@@ -239,6 +259,12 @@ export default function Home(): ReactElement {
                 <li>Add your devices - what it is, the Packet Tracer model and how many.</li>
                 <li>Press <b>Draw my network</b> and watch it build itself.</li>
               </ol>
+              {past.length > 0 ? (
+                <p className="empty-undo">
+                  <Button type="button" variant="outline" size="sm" onClick={undo}>Undo</Button>
+                  <span>Bring back the drawing you cleared.</span>
+                </p>
+              ) : null}
             </div>
           ) : result.errors.length > 0 ? (
             <div className="error" role="alert">

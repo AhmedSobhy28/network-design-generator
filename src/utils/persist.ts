@@ -47,6 +47,9 @@ export function loadDesign(storage: Pick<Storage, 'getItem'> = window.localStora
     const drawn = data.drawn === null ? null : isProject(data.drawn) ? data.drawn : undefined;
     if (drawn === undefined) return null;
     if (drawn && !buildsCleanly(drawn)) return null;
+    // A builder with no devices cannot make a drawing, so a drawing saved beside one is left over
+    // from before the devices were removed: drop it rather than show a network that is not there.
+    if (drawn && data.project.devices.length === 0) return { project: data.project, drawn: null, dirty: false };
     return { project: data.project, drawn, dirty: data.dirty === true && drawn !== null };
   } catch {
     return null;
