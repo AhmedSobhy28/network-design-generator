@@ -91,9 +91,21 @@ const nodeTypes = { device: DeviceNodeView };
 interface ViewActions { fit: () => void; zoomIn: () => void; zoomOut: () => void }
 
 function FitKeeper({ fitRef }: { fitRef: MutableRefObject<ViewActions | null> }): null {
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const { fitView, zoomIn, zoomOut, getNodes, setViewport } = useReactFlow();
   useEffect(() => {
-    const fit = (): void => { void fitView({ padding: 0.2, duration: 0 }); };
+    // fitView drops its padding once the drawing is taller than the frame, which cut the labels of
+    // the bottom row, so the viewport is worked out here with a margin of its own.
+    const fit = (): void => {
+      const el = document.querySelector<HTMLElement>('[data-testid="topology-canvas"] .react-flow');
+      const nodes = getNodes();
+      if (!el || nodes.length === 0) return;
+      const box = getNodesBounds(nodes);
+      if (box.width <= 0 || box.height <= 0) {
+        void fitView({ padding: 0.2, duration: 0 });
+        return;
+      }
+      void setViewport(getViewportForBounds(box, el.clientWidth, el.clientHeight, 0.1, 1.2, 0.08), { duration: 0 });
+    };
     fitRef.current = { fit, zoomIn: () => { void zoomIn({ duration: 150 }); }, zoomOut: () => { void zoomOut({ duration: 150 }); } };
     const el = document.querySelector('[data-testid="topology-canvas"] .react-flow');
     if (!el || typeof ResizeObserver === 'undefined') return () => { fitRef.current = null; };
@@ -106,7 +118,7 @@ function FitKeeper({ fitRef }: { fitRef: MutableRefObject<ViewActions | null> })
     });
     ro.observe(el);
     return () => { ro.disconnect(); window.clearTimeout(timer); fitRef.current = null; };
-  }, [fitView, zoomIn, zoomOut, fitRef]);
+  }, [fitView, getNodes, setViewport, zoomIn, zoomOut, fitRef]);
   return null;
 }
 
@@ -425,6 +437,15 @@ export function TopologyCanvas({
   const animate = !skipped && !reduced;
   const nodeDelay = (rank: number): number => Math.min(rank * 140, 3500);
   const edgeDelay = (rank: number): number => Math.min(flow.nodes.length * 140 + rank * 170, 3500 + 5000);
+
+  // The first fit can run before every node has been measured, which leaves the outermost row
+  // half outside the frame. Fit once more when the reveal has finished.
+  useEffect(() => {
+    if (!animate) return undefined;
+    const last = flow.nodes.length === 0 ? 0 : nodeDelay(flow.nodes.length - 1);
+    const t = window.setTimeout(() => fitRef.current?.fit(), last + 700);
+    return () => window.clearTimeout(t);
+  }, [animate, revealKey, flow.nodes.length]);
 
   // The traced route: one arrow runs the whole way, one cable after another, without stopping.
   const [walkNonce, setWalkNonce] = useState(0);
