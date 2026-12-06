@@ -22,7 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { traceLabel } from '../generators/trace';
 import type { CanvasTrace, PingTrace } from '../generators/trace';
 import { useDesign } from '../hooks/useDesign';
-import type { Project } from '../types/project';
+import type { ConfigMode, Project } from '../types/project';
 import { loadDesign, projectFromJson, saveDesign } from '../utils/persist';
 
 const TABS = [
@@ -73,7 +73,9 @@ export default function Home(): ReactElement {
   const [tab, setTab] = useState<TabId>('topology');
   const [past, setPast] = useState<Snap[]>([]);
   const [future, setFuture] = useState<Snap[]>([]);
-  const result = useDesign(drawn ?? NOTHING);
+  // Basic is the default: the shortest config that makes the network work. Full adds the hardening.
+  const [configMode, setConfigMode] = useState<ConfigMode>('basic');
+  const result = useDesign(drawn ?? NOTHING, configMode);
   // The ping route the drawing is walking: set from the "Why will it ping?" panel, cleared by the canvas.
   const [trace, setTrace] = useState<CanvasTrace | null>(null);
   const onTrace = useCallback((next: PingTrace | null) => {
@@ -314,7 +316,7 @@ export default function Home(): ReactElement {
                   <IpPlanTab design={result.design} />
                 </TabsContent>
                 <TabsContent value="configs" className="tabpanel">
-                  <ConfigsTab configs={result.configs} />
+                  <ConfigsTab configs={result.configs} mode={configMode} onModeChange={setConfigMode} />
                 </TabsContent>
                 <TabsContent value="matrix" className="tabpanel">
                   <MatrixTab rows={result.matrix} />

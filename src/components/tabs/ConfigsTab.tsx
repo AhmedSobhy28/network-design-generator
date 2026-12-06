@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
-import type { DeviceConfig } from '../../types/project';
+import type { ConfigMode, DeviceConfig } from '../../types/project';
 import { explainAr } from '../../utils/arabicExplain';
 
-export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactElement {
+export function ConfigsTab({ configs, mode, onModeChange }: { configs: DeviceConfig[]; mode: ConfigMode; onModeChange: (mode: ConfigMode) => void }): ReactElement {
   const [selected, setSelected] = useState(configs[0]?.deviceId ?? '');
   const [showWhy, setShowWhy] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -37,8 +37,21 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
     }
   };
 
+  const hasPlaceholder = current.lines.some((l) => l.cmd.includes('CHANGE_ME'));
+
   return (
     <div className="configs">
+      <div className="config-mode">
+        <div className="chips" role="group" aria-label="How much to include">
+          <button type="button" aria-pressed={mode === 'basic'} className={mode === 'basic' ? 'chip active' : 'chip'} onClick={() => onModeChange('basic')}>Basic</button>
+          <button type="button" aria-pressed={mode === 'full'} className={mode === 'full' ? 'chip active' : 'chip'} onClick={() => onModeChange('full')}>Full</button>
+        </div>
+        <span className="note">
+          {mode === 'basic'
+            ? 'Basic is on: only what the network needs to work, the way it is taught first.'
+            : 'Full is on: passwords, SSH and console timeouts on top of the basic setup.'}
+        </span>
+      </div>
       <div className="config-bar">
         <div className="chips" role="tablist" aria-label="Devices">
           {configs.map((c) => (
@@ -65,7 +78,9 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
         <button type="button" className="chip" onClick={copy}>{copied ? 'Copied' : 'Copy config'}</button>
         {copyNote ? <span className="note" role="alert">{copyNote}</span> : null}
       </div>
-      <p className="warn-banner" role="alert"><b>Change every CHANGE_ME password before you use these configs.</b> They are placeholders, not safe passwords.</p>
+      {hasPlaceholder ? (
+        <p className="warn-banner" role="alert"><b>Change every CHANGE_ME password before you use these configs.</b> They are placeholders, not safe passwords.</p>
+      ) : null}
       <pre className="code" aria-label={`Configuration for ${current.hostname}`}>
         {current.lines.map((l, i) => (
           <div className="code-line" key={i}>
@@ -77,7 +92,7 @@ export function ConfigsTab({ configs }: { configs: DeviceConfig[] }): ReactEleme
       </pre>
       {ar ? <p className="note" dir="rtl">الشرح العربي مبني على جدول أوامر ثابت (من غير AI). الأوامر اللي مش موجودة في الجدول مكتوب عليها "لسه مفيش شرح".</p> : null}
       <p className="note">
-        Generated configs are templates. Passwords are CHANGE_ME placeholders. In Packet Tracer, open the device, choose the CLI tab, press Enter,
+        Generated configs are templates. {mode === 'full' ? 'Passwords are CHANGE_ME placeholders. ' : 'Basic has no passwords: switch to Full when you want them. '}In Packet Tracer, open the device, choose the CLI tab, press Enter,
         type enable, then configure terminal and paste. End devices are set from the IP plan tab.
       </p>
     </div>

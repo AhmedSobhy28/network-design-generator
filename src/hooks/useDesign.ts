@@ -6,7 +6,7 @@ import type { CablingRow } from '../generators/cabling';
 import { generateConfigs } from '../generators/configs';
 import { buildMatrix } from '../generators/matrix';
 import type { MatrixRow } from '../generators/matrix';
-import type { Design, DeviceConfig, Project } from '../types/project';
+import type { ConfigMode, Design, DeviceConfig, Project } from '../types/project';
 
 export interface DesignResult {
   design: Design;
@@ -20,7 +20,7 @@ export interface DesignResult {
 }
 
 /** Runs the whole pipeline for a project. Pure and synchronous. */
-export function buildAll(project: Project): DesignResult {
+export function buildAll(project: Project, mode: ConfigMode = 'full'): DesignResult {
   const design = buildDesign(project);
   const bad = design.messages.filter((m) => m.level === 'error');
   const errors = bad.map((m) => m.text);
@@ -31,7 +31,7 @@ export function buildAll(project: Project): DesignResult {
   }
   return {
     design,
-    configs: generateConfigs(design),
+    configs: generateConfigs(design, mode),
     matrix: buildMatrix(design),
     cabling: buildCablingTable(design),
     errors: [],
@@ -39,6 +39,6 @@ export function buildAll(project: Project): DesignResult {
   };
 }
 
-export function useDesign(project: Project): DesignResult {
-  return useMemo(() => buildAll(project), [project]);
+export function useDesign(project: Project, mode: ConfigMode = 'full'): DesignResult {
+  return useMemo(() => buildAll(project, mode), [project, mode]);
 }

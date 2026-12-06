@@ -174,6 +174,8 @@ td.mono, .mono { font-family: var(--font-code); font-variant-numeric: tabular-nu
 .dim { color: var(--muted); font-size: 11px; }
 
 /* ---------- configs ---------- */
+.config-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.config-mode .note { margin: 0; font-size: 11.5px; }
 .config-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; justify-content: space-between; }
 .code { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin: 0; max-height: 560px; overflow: auto; font-size: 12px; line-height: 1.6; }
 .code-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: 18px; align-items: start; }
