@@ -1,6 +1,6 @@
 import { getModel } from '../engine/catalog';
 import { parseCidr } from '../utils/ipv4';
-import type { Address, ConfigLine, Design, DeviceConfig, Link, PlacedDevice, Subnet } from '../types/project';
+import type { Address, ConfigLine, ConfigMode, Design, DeviceConfig, Link, PlacedDevice, Subnet } from '../types/project';
 
 type Add = (cmd: string, why?: string) => void;
 
@@ -36,8 +36,9 @@ export function portRanges(ports: string[]): string[] {
   return out;
 }
 
-function baseLines(add: Add, name: string, vty: string): void {
-  add(`hostname ${name}`, 'Name the device so prompts and logs show which one you are on.');
+function baseLines(add: Add, name: string, vty: string, mode: ConfigMode): void {
+  add(`hostname ${name}`, mode === 'basic' ? 'Name of this device.' : 'Name the device so prompts and logs show which one you are on.');
+  if (mode === 'basic') return;
   add('no ip domain-lookup', 'Stops the CLI freezing when a command is mistyped and read as a hostname.');
   add('enable secret CHANGE_ME', 'Encrypted privileged-mode password. Replace the placeholder.');
   add('service password-encryption', 'Hides plain-text passwords in the configuration.');
@@ -152,12 +153,13 @@ function wildcardOf(prefix: number): string {
   return [w >>> 24, (w >>> 16) & 255, (w >>> 8) & 255, w & 255].join('.');
 }
 
-function routerLike(design: Design, dev: PlacedDevice): ConfigLine[] {
+function routerLike(design: Design, dev: PlacedDevice, mode: ConfigMode): ConfigLine[] {
   const lines: ConfigLine[] = [];
   const add: Add = (cmd, why) => lines.push(why ? { cmd, why } : { cmd });
+  const say = (full: string, basic: string): string => (mode === 'basic' ? basic : full);
   const c = ctxFor(design, dev);
   const isIsp = dev.auto === true && dev.name.startsWith('ISP');
-  baseLines(add, dev.name, '0 4');
+  baseLines(add, dev.name, '0 4', mode);
   if (isIsp) {
     add('! Stand-in for the internet provider. It only needs its own link address.');
   }
@@ -167,25 +169,37 @@ function routerLike(design: Design, dev: PlacedDevice): ConfigLine[] {
     const net = design.networks.find((n) => n.id === a.networkId)!;
     const link = c.links.find((l) => myPort(c, l) === a.port);
     add(`interface ${a.port}`);
-    add(` description ${a.mode === 'wan' ? `WAN ${net.name} to ${link ? c.peerOf(link) : '?'}` : net.core ? 'Link to the other routers' : `LAN ${net.name}`}`, 'A label shown in "show interfaces description".');
+    add(
+      ` description ${a.mode === 'wan' ? `WAN ${net.name} to ${link ? c.peerOf(link) : '?'}` : net.core ? 'Link to the other routers' : `LAN ${net.name}`}`,
+      say('A label shown in "show interfaces description".', 'Label for this port.'),
+    );
     add(
       ` ip address ${a.ip} ${a.mask}`,
-      a.mode === 'wan'
-        ? 'Address on the point-to-point link.'
-        : a.mode === 'gateway'
-          ? `Gateway address of ${net.name}.`
-          : net.core
-            ? 'Its address on the meeting-point network that joins the routers.'
-            : `Its fixed address in ${net.name}; another device is the gateway.`,
+      say(
+        a.mode === 'wan'
+          ? 'Address on the point-to-point link.'
+          : a.mode === 'gateway'
+            ? `Gateway address of ${net.name}.`
+            : net.core
+              ? 'Its address on the meeting-point network that joins the routers.'
+              : `Its fixed address in ${net.name}; another device is the gateway.`,
+        a.mode === 'wan'
+          ? 'Address of the link to the other router.'
+          : a.mode === 'gateway'
+            ? `Gateway address of ${net.name}.`
+            : net.core
+              ? 'Address on the network that joins the routers.'
+              : `Fixed address in ${net.name}.`,
+      ),
     );
     if (link?.dce === dev.name) add(' clock rate 64000', 'This end is the serial DCE, so it sets the clock.');
     const acl = acls.get(a.networkId);
-    if (acl) add(` ip access-group ${acl} in`, 'Apply the isolation list to traffic coming from this LAN.');
+    if (acl) add(` ip access-group ${acl} in`, say('Apply the isolation list to traffic coming from this LAN.', 'Block traffic from this LAN to the other LANs.'));
     if (!isIsp && edgeLink) {
-      if (a.mode === 'wan' && link === edgeLink) add(' ip nat outside', 'Traffic leaving here is translated.');
-      else add(' ip nat inside', 'Hosts behind this interface are translated when they go out.');
+      if (a.mode === 'wan' && link === edgeLink) add(' ip nat outside', say('Traffic leaving here is translated.', 'Traffic going out here is translated.'));
+      else add(' ip nat inside', say('Hosts behind this interface are translated when they go out.', 'Traffic coming in here is translated.'));
     }
-    add(' no shutdown', 'Router ports are off until enabled.');
+    add(' no shutdown', say('Router ports are off until enabled.', 'Turn the port on.'));
   }
   if (!isIsp) dhcpPools(c, add);
   if (edgeLink && !isIsp) {
@@ -198,12 +212,13 @@ function routerLike(design: Design, dev: PlacedDevice): ConfigLine[] {
   return lines;
 }
 
-function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
+function layer3Switch(design: Design, dev: PlacedDevice, mode: ConfigMode): ConfigLine[] {
   const lines: ConfigLine[] = [];
   const add: Add = (cmd, why) => lines.push(why ? { cmd, why } : { cmd });
+  const say = (full: string, basic: string): string => (mode === 'basic' ? basic : full);
   const c = ctxFor(design, dev);
-  baseLines(add, dev.name, '0 15');
-  add('ip routing', 'Turns the switch into a router for its VLAN interfaces and routed ports.');
+  baseLines(add, dev.name, '0 15', mode);
+  add('ip routing', say('Turns the switch into a router for its VLAN interfaces and routed ports.', 'Lets the switch route between its VLANs.'));
   // A port put into a VLAN that was never created is an error in the CLI, so create every VLAN this
   // switch uses: the ones it is the gateway of, and the ones its access ports sit in.
   const routedStatic = c.addrs.filter((x) => x.mode === 'static' && x.port);
@@ -225,7 +240,7 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
   }
   for (const [vlan, name] of [...vlanNames].sort((a, b) => a[0] - b[0])) {
     add(`vlan ${vlan}`);
-    add(` name ${slug(name)}`, `VLAN for the LAN ${name}.`);
+    add(` name ${slug(name)}`, say(`VLAN for the LAN ${name}.`, `Name of the VLAN for ${name}.`));
   }
   const acls = isolation(c, add);
   for (const a of lanAddrs) {
@@ -264,8 +279,8 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
     for (const r of portRanges(ports)) {
       add(`interface range ${r}`);
       add(' switchport mode access', 'These ports connect hosts or switches of one LAN.');
-      add(` switchport access vlan ${vlan}`, `Put them in the LAN's VLAN ${vlan}.`);
-      add(' spanning-tree portfast', 'Skip the spanning-tree wait on these ports.');
+      add(` switchport access vlan ${vlan}`, say(`Put them in the LAN's VLAN ${vlan}.`, `Put these ports in VLAN ${vlan}.`));
+      add(' spanning-tree portfast', say('Skip the spanning-tree wait on these ports.', 'Skip the waiting time before these ports pass traffic.'));
     }
   }
   dhcpPools(c, add);
@@ -273,11 +288,12 @@ function layer3Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
   return lines;
 }
 
-function layer2Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
+function layer2Switch(design: Design, dev: PlacedDevice, mode: ConfigMode): ConfigLine[] {
   const lines: ConfigLine[] = [];
   const add: Add = (cmd, why) => lines.push(why ? { cmd, why } : { cmd });
+  const say = (full: string, basic: string): string => (mode === 'basic' ? basic : full);
   const c = ctxFor(design, dev);
-  baseLines(add, dev.name, '0 15');
+  baseLines(add, dev.name, '0 15', mode);
   const mgmt = c.addrs.find((a) => a.mode === 'mgmt');
   const sn = mgmt ? c.subnet(mgmt.networkId) : undefined;
   const net = mgmt ? design.networks.find((n) => n.id === mgmt.networkId) : undefined;
@@ -289,7 +305,7 @@ function layer2Switch(design: Design, dev: PlacedDevice): ConfigLine[] {
     add(`interface range ${r}`);
     add(' switchport mode access', 'Every cable here carries just this LAN.');
     add(` switchport access vlan ${vlan}`);
-    add(' spanning-tree portfast', 'Skip the spanning-tree wait. Remove it on ports that go to another switch if you add a loop.');
+    add(' spanning-tree portfast', say('Skip the spanning-tree wait. Remove it on ports that go to another switch if you add a loop.', 'Skip the waiting time before these ports pass traffic.'));
   }
   if (mgmt && sn) {
     add(`interface Vlan${vlan}`);
@@ -375,13 +391,13 @@ function prefixMask(prefix: number): string {
 }
 
 /** Config for every network device. End devices are set up from the address table instead. */
-export function generateConfigs(design: Design): DeviceConfig[] {
+export function generateConfigs(design: Design, mode: ConfigMode = 'full'): DeviceConfig[] {
   const out: DeviceConfig[] = [];
   for (const dev of design.devices) {
     let lines: ConfigLine[];
-    if (dev.category === 'router') lines = routerLike(design, dev);
-    else if (dev.category === 'l3switch') lines = layer3Switch(design, dev);
-    else if (dev.category === 'switch') lines = layer2Switch(design, dev);
+    if (dev.category === 'router') lines = routerLike(design, dev, mode);
+    else if (dev.category === 'l3switch') lines = layer3Switch(design, dev, mode);
+    else if (dev.category === 'switch') lines = layer2Switch(design, dev, mode);
     else if (dev.category === 'firewall') lines = firewall(design, dev);
     else continue;
     if (getModel(dev.model)) out.push({ deviceId: dev.id, hostname: dev.name, lines });

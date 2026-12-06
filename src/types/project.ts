@@ -136,6 +136,12 @@ export interface Subnet {
 }
 
 /** One IP address on one device. */
+/**
+ * How much a generated config contains. "basic" is the shortest config that makes the network work,
+ * the way it is taught first. "full" adds the security hardening on top.
+ */
+export type ConfigMode = 'basic' | 'full';
+
 export interface Address {
   device: string;
   networkId: string;

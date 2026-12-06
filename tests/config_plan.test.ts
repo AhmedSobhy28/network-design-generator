@@ -5,7 +5,7 @@ import { getModel } from '../src/engine/catalog';
 import { generateConfigs } from '../src/generators/configs';
 import { EXAMPLES } from '../src/utils/examples';
 import { intToIp, ipToInt } from '../src/utils/ipv4';
-import type { Category, DeviceInput, NetworkInput, Project } from '../src/types/project';
+import type { Category, ConfigMode, DeviceInput, NetworkInput, Project } from '../src/types/project';
 
 /**
  * The config text has to say exactly what the engine planned: the same address on the same port,
@@ -90,7 +90,7 @@ function maskToPrefix(mask: string): number {
 }
 
 /** Every way the config text of a built design can disagree with the plan behind it. */
-function planMismatches(project: Project): string[] {
+function planMismatches(project: Project, mode: ConfigMode = 'full'): string[] {
   const bad: string[] = [];
   const design = buildDesign(project);
   const error = design.messages.find((m) => m.level === 'error');
@@ -98,7 +98,7 @@ function planMismatches(project: Project): string[] {
   const [baseNet, basePrefix] = project.baseBlock.trim().split('/');
   const baseWildcard = intToIp(~prefixMaskInt(Number(basePrefix)) >>> 0);
 
-  for (const config of generateConfigs(design)) {
+  for (const config of generateConfigs(design, mode)) {
     const dev = design.devices.find((d) => d.name === config.hostname)!;
     const cmds = config.lines.map((l) => l.cmd);
     const myAddrs = design.addresses.filter((a) => a.device === dev.name);
@@ -264,6 +264,52 @@ describe('the config text says what the engine planned', () => {
     for (const example of EXAMPLES) for (const m of planMismatches(example.project)) bad.push(`[${example.id}] ${m}`);
     for (let seed = 1; seed <= 120; seed += 1) for (const m of planMismatches(randomProject(seed))) bad.push(`[seed ${seed}] ${m}`);
     expect(bad.slice(0, 20)).toEqual([]);
+  });
+
+  it('agrees in basic mode too', () => {
+    // Basic drops the hardening lines, so every reference the rest of the text makes still has to
+    // land: the VLANs, the access lists, the routes, the DHCP pools and the NAT interface.
+    const bad: string[] = [];
+    for (const example of EXAMPLES) for (const m of planMismatches(example.project, 'basic')) bad.push(`[${example.id}] ${m}`);
+    for (let seed = 1; seed <= 120; seed += 1) for (const m of planMismatches(randomProject(seed), 'basic')) bad.push(`[seed ${seed}] ${m}`);
+    expect(bad.slice(0, 20)).toEqual([]);
+  });
+
+  it('basic keeps what makes the network work and leaves the hardening out', () => {
+    const project: Project = {
+      name: 'basic', baseBlock: '10.0.0.0/16',
+      networks: [
+        { id: 'n1', name: 'Office', type: 'LAN', dhcp: true },
+        { id: 'n2', name: 'Guest', type: 'LAN', dhcp: true, isolated: true },
+        { id: 'n3', name: 'Internet', type: 'WAN', medium: 'ethernet' },
+      ],
+      devices: [
+        { id: 'a', category: 'router', model: '2911', quantity: 1, networks: ['n1', 'n2', 'n3'] },
+        { id: 'b', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n1'] },
+        { id: 'c', category: 'switch', model: '2960-24TT', quantity: 1, networks: ['n2'] },
+        { id: 'd', category: 'pc', model: 'PC-PT', quantity: 3, networks: ['n1'] },
+        { id: 'e', category: 'pc', model: 'PC-PT', quantity: 2, networks: ['n2'] },
+      ],
+    };
+    const design = buildDesign(project);
+    const basic = generateConfigs(design, 'basic').find((c) => c.hostname === 'R1')!.lines.map((l) => l.cmd).join('\n');
+    const full = generateConfigs(design, 'full').find((c) => c.hostname === 'R1')!.lines.map((l) => l.cmd).join('\n');
+    // Basic: the lecture-style minimum, with no passwords and no SSH.
+    expect(basic).toContain('hostname R1');
+    expect(basic).toContain('no shutdown');
+    expect(basic).toContain('ip route ');
+    expect(basic).toContain('ip dhcp pool ');
+    expect(basic).toContain('ip access-list extended ');
+    expect(basic).toContain('ip nat inside source list 1 interface ');
+    expect(basic).not.toMatch(/enable secret|service password-encryption|crypto key|ip ssh|line vty|username admin/);
+    // Full still has all of it.
+    expect(full).toMatch(/enable secret|ip ssh|line vty/);
+    // Both are built from the same plan, so the addresses are the same.
+    const gw = design.addresses.find((a) => a.device === 'R1' && a.mode === 'gateway')!;
+    expect(basic).toContain(`ip address ${gw.ip} ${gw.mask}`);
+    expect(full).toContain(`ip address ${gw.ip} ${gw.mask}`);
+    expect(planMismatches(project, 'basic')).toEqual([]);
+    expect(planMismatches(project, 'full')).toEqual([]);
   });
 
   it('keeps several switches in one LAN in a single layer-2 domain', () => {
