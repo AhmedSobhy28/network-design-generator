@@ -7,14 +7,21 @@ import type { ReactElement } from 'react';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { Dropdown } from '../components/Dropdown';
 import { ExportBar } from '../components/ExportBar';
-import { CablingTab } from '../components/tabs/CablingTab';
-import { ConfigsTab } from '../components/tabs/ConfigsTab';
-import { HardwareTab } from '../components/tabs/HardwareTab';
-import { IpPlanTab } from '../components/tabs/IpPlanTab';
-import { MatrixTab } from '../components/tabs/MatrixTab';
 import type { CanvasEdits } from '../components/TopologyCanvas';
 
 const TopologyCanvas = lazy(() => import('../components/TopologyCanvas').then((m) => ({ default: m.TopologyCanvas })));
+// Each panel is its own chunk: a visitor who only looks at the drawing does not parse the config
+// renderer, and the chunks are warmed once the page is idle so opening a tab never waits.
+const loadCabling = () => import('../components/tabs/CablingTab');
+const loadConfigs = () => import('../components/tabs/ConfigsTab');
+const loadHardware = () => import('../components/tabs/HardwareTab');
+const loadIpPlan = () => import('../components/tabs/IpPlanTab');
+const loadMatrix = () => import('../components/tabs/MatrixTab');
+const CablingTab = lazy(() => loadCabling().then((m) => ({ default: m.CablingTab })));
+const ConfigsTab = lazy(() => loadConfigs().then((m) => ({ default: m.ConfigsTab })));
+const HardwareTab = lazy(() => loadHardware().then((m) => ({ default: m.HardwareTab })));
+const IpPlanTab = lazy(() => loadIpPlan().then((m) => ({ default: m.IpPlanTab })));
+const MatrixTab = lazy(() => loadMatrix().then((m) => ({ default: m.MatrixTab })));
 import { PingWhy } from '../components/PingWhy';
 import { Builder } from '../components/Builder';
 import { Button } from '../components/ui/button';
@@ -115,6 +122,23 @@ export default function Home(): ReactElement {
     setProject(nxt.project);
     setDrawn(nxt.drawn);
   };
+  // Warm the tab chunks once the page is idle, so opening a tab never shows the placeholder.
+  useEffect(() => {
+    const warm = (): void => {
+      void loadIpPlan();
+      void loadConfigs();
+      void loadMatrix();
+      void loadCabling();
+      void loadHardware();
+    };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) {
+      const id = idle(warm, { timeout: 3000 });
+      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(t);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const t = e.target as HTMLElement | null;
@@ -313,19 +337,29 @@ export default function Home(): ReactElement {
                   <PingWhy design={result.design} matrix={result.matrix} onTrace={onTrace} onReplay={replayTrace} />
                 </TabsContent>
                 <TabsContent value="ip" className="tabpanel">
-                  <IpPlanTab design={result.design} />
+                  <Suspense fallback={<div className="panel" aria-busy="true" />}>
+                    <IpPlanTab design={result.design} />
+                  </Suspense>
                 </TabsContent>
                 <TabsContent value="configs" className="tabpanel">
-                  <ConfigsTab configs={result.configs} mode={configMode} onModeChange={setConfigMode} />
+                  <Suspense fallback={<div className="panel" aria-busy="true" />}>
+                    <ConfigsTab configs={result.configs} mode={configMode} onModeChange={setConfigMode} />
+                  </Suspense>
                 </TabsContent>
                 <TabsContent value="matrix" className="tabpanel">
-                  <MatrixTab rows={result.matrix} />
+                  <Suspense fallback={<div className="panel" aria-busy="true" />}>
+                    <MatrixTab rows={result.matrix} />
+                  </Suspense>
                 </TabsContent>
                 <TabsContent value="cabling" className="tabpanel">
-                  <CablingTab rows={result.cabling} />
+                  <Suspense fallback={<div className="panel" aria-busy="true" />}>
+                    <CablingTab rows={result.cabling} />
+                  </Suspense>
                 </TabsContent>
                 <TabsContent value="hardware" className="tabpanel">
-                  <HardwareTab design={result.design} />
+                  <Suspense fallback={<div className="panel" aria-busy="true" />}>
+                    <HardwareTab design={result.design} />
+                  </Suspense>
                 </TabsContent>
               </Tabs>
               {autoNotes.length > 0 ? <ul className="messages">{autoNotes.map((n, i) => <li key={i} className="info">{n}</li>)}</ul> : null}

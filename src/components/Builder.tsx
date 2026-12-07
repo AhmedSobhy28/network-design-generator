@@ -79,9 +79,9 @@ export function Builder({ value, onChange, rowErrors }: BuilderProps): ReactElem
 
       <section className="step" aria-label="Step 2: how many networks">
         <h3><span className="step-num">2</span> How many networks?</h3>
-        <label className="field tiny"><span className="label">How many networks</span>
+        <div className="field tiny">
           <input aria-label="How many networks" type="number" min={1} max={30} value={value.wantedNetworks ?? ''} placeholder="auto" onChange={(e) => onChange({ ...value, wantedNetworks: e.target.value === '' ? undefined : Math.max(1, Math.min(30, toQty(e.target.value) || 1)) })} />
-        </label>
+        </div>
         <p className="hint">{RULE_LINE}</p>
       </section>
 
