@@ -81,6 +81,11 @@ button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .port-label { position: absolute; pointer-events: none; font-size: 9px; line-height: 1; padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, var(--surface-2) 92%, transparent); color: var(--muted); border: 1px solid var(--border); font-family: var(--font-code); white-space: nowrap; }
 html:not(.ndg-exporting) .port-label.lowzoom { display: none; }
 
+/* a cable you added: picked cables turn the signal colour so it is clear what Delete removes */
+.react-flow__edge.selectable { cursor: pointer; }
+.react-flow__edge.selected .react-flow__edge-path { stroke: var(--signal) !important; stroke-width: 4 !important; }
+.react-flow__edge.selected .react-flow__edge-interaction { cursor: pointer; }
+
 /* sequential reveal: nodes pop in, solid cables draw themselves, dashed cables fade */
 @keyframes ndg-pop { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
 @keyframes ndg-fade { from { opacity: 0; } to { opacity: 1; } }

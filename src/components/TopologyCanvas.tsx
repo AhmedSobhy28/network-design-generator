@@ -387,6 +387,31 @@ export function TopologyCanvas({
   onClearTrace?: () => void;
 }): ReactElement {
   const [note, setNote] = useState<{ kind: 'warn' | 'ok'; text: string } | null>(null);
+  // A cable the person added can be picked and removed: click it, then Delete (or the button that
+  // appears in the toolbar). Only manual cables are pickable; the generated ones are part of the design.
+  const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const selectedLink = useMemo(() => {
+    if (!selectedEdge) return null;
+    return design.links.find((l) => l.id === selectedEdge && l.manual === true) ?? null;
+  }, [design, selectedEdge]);
+  const dropSelected = (): void => {
+    if (selectedLink) edits?.onUnlink([{ a: selectedLink.from.device, b: selectedLink.to.device }]);
+    setSelectedEdge(null);
+  };
+  useEffect(() => {
+    if (!selectedLink) return undefined;
+    const onKey = (e: KeyboardEvent): void => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        edits?.onUnlink([{ a: selectedLink.from.device, b: selectedLink.to.device }]);
+        setSelectedEdge(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedLink, edits]);
   const fitRef = useRef<ViewActions | null>(null);
   useEffect(() => {
     if (!note) return undefined;
@@ -551,6 +576,7 @@ export function TopologyCanvas({
         return {
           ...e,
           data: { ...(e.data as Record<string, unknown>), trace: mark, runner },
+          selected: e.id === selectedEdge && design.links.some((l) => l.id === e.id && l.manual === true),
           className: cls || undefined,
           style: { ...e.style, ...(animate ? { animationDelay: `${edgeDelay(flow.edgeRank.indexOf(i))}ms` } : null) },
           markerStart: { type: MarkerType.ArrowClosed, color, width: size, height: size },
@@ -558,7 +584,7 @@ export function TopologyCanvas({
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [flow, animate, replayNonce, revealKey, marks, route, walkNonce, reduced],
+    [flow, animate, replayNonce, revealKey, marks, route, walkNonce, reduced, selectedEdge, design],
   );
 
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<DeviceNode>(animatedNodes);
@@ -613,6 +639,9 @@ export function TopologyCanvas({
           <button type="button" className="chip" onClick={() => fitRef.current?.zoomIn()} aria-label="Zoom in" title="Zoom in">+</button>
           <button type="button" className="chip" onClick={() => fitRef.current?.fit()} title="Fit the whole drawing in the frame">Fit</button>
         </span>
+        {selectedLink ? (
+          <button type="button" className="chip" onClick={dropSelected}>Delete cable</button>
+        ) : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onUndo()} disabled={!edits.canUndo} title="Ctrl+Z">Undo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onRedo()} disabled={!edits.canRedo} title="Ctrl+Shift+Z">Redo</button> : null}
         {edits ? <button type="button" className="chip" onClick={() => edits.onResetLayout()}>Reset layout</button> : null}
@@ -647,6 +676,11 @@ export function TopologyCanvas({
           edits?.onMove(Object.fromEntries(dragged.map((d) => [d.id, { x: Math.round(d.position.x), y: Math.round(d.position.y) }])))
         }}
         onConnectEnd={onConnectEnd as never}
+        onEdgeClick={(_e, edge) => {
+          const link = design.links.find((l) => l.id === edge.id);
+          setSelectedEdge(link?.manual === true ? edge.id : null);
+        }}
+        onPaneClick={() => setSelectedEdge(null)}
         onEdgesDelete={(del) => {
           const by = new Map(design.links.map((l) => [l.id, l]));
           edits?.onUnlink(del.map((d) => by.get(d.id)).filter((l): l is NonNullable<typeof l> => !!l && l.manual === true).map((l) => ({ a: l.from.device, b: l.to.device })));
