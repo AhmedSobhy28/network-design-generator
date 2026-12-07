@@ -82,6 +82,9 @@ export default function Home(): ReactElement {
   const [future, setFuture] = useState<Snap[]>([]);
   // Basic is the default: the shortest config that makes the network work. Full adds the hardening.
   const [configMode, setConfigMode] = useState<ConfigMode>('basic');
+  // The drawing is the heaviest part of the first paint. Mount it one frame later so the shell,
+  // the builder and the stats paint first instead of queueing behind the canvas.
+  const [canvasReady, setCanvasReady] = useState(false);
   const result = useDesign(drawn ?? NOTHING, configMode);
   // The ping route the drawing is walking: set from the "Why will it ping?" panel, cleared by the canvas.
   const [trace, setTrace] = useState<CanvasTrace | null>(null);
@@ -122,6 +125,11 @@ export default function Home(): ReactElement {
     setProject(nxt.project);
     setDrawn(nxt.drawn);
   };
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setCanvasReady(true));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
+
   // Warm the tab chunks once the page is idle, so opening a tab never shows the placeholder.
   useEffect(() => {
     const warm = (): void => {
@@ -332,9 +340,13 @@ export default function Home(): ReactElement {
                 </div>
                 <TabsContent value="topology" className="tabpanel">
                   <Suspense fallback={<div className="canvas panel" aria-busy="true" />}>
-                    <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} trace={trace} onClearTrace={() => onTrace(null)} />
+                    {canvasReady ? (
+                      <TopologyCanvas design={result.design} revealKey={revealKey} edits={edits} trace={trace} onClearTrace={() => onTrace(null)} />
+                    ) : (
+                      <div className="canvas panel" aria-busy="true" />
+                    )}
                   </Suspense>
-                  <PingWhy design={result.design} matrix={result.matrix} onTrace={onTrace} onReplay={replayTrace} />
+                  {canvasReady ? <PingWhy design={result.design} matrix={result.matrix} onTrace={onTrace} onReplay={replayTrace} /> : null}
                 </TabsContent>
                 <TabsContent value="ip" className="tabpanel">
                   <Suspense fallback={<div className="panel" aria-busy="true" />}>
